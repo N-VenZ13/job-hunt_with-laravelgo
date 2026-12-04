@@ -1,0 +1,32 @@
+# Environment & secrets (keep only the example files)
+.env
+.env.*
+!.env.example
+
+# PHP / Laravel
+vendor/
+.phpunit.result.cache
+.phpunit.cache/
+
+# Node / frontend build
+node_modules/
+public/build/
+public/hot
+
+# Go build output
+fetcher/bin/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Logs
+*.log
+
+# OS & editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
