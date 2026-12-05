@@ -307,7 +307,21 @@ func TestActiveSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(srcs) != 1 || srcs[0].Key != "source-a" || srcs[0].LastFetchedAt != nil {
-		t.Errorf("ActiveSources = %+v, want only source-a, never fetched", srcs)
+	if len(srcs) != 1 || srcs[0].Key != "source-a" || srcs[0].LastFetchedAt != nil || srcs[0].LastAttemptAt != nil {
+		t.Fatalf("ActiveSources = %+v, want only source-a, never tried", srcs)
+	}
+
+	// A failed attempt counts as an attempt, but not as a successful fetch.
+	for _, started := range []time.Time{at(1), at(3)} {
+		if err := f.store.LogFetch(ctx, FetchLog{SourceID: f.srcA, StartedAt: started, Err: errors.New("timeout")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srcs, err = f.store.ActiveSources(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srcs[0].LastAttemptAt == nil || !srcs[0].LastAttemptAt.Equal(at(3)) || srcs[0].LastFetchedAt != nil {
+		t.Errorf("after two failed attempts: %+v, want LastAttemptAt = %v and no LastFetchedAt", srcs[0], at(3))
 	}
 }

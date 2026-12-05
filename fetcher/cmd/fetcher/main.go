@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,21 +16,28 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/config"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/runner"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/remotive"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/store"
 )
 
+const userAgent = "jobhunt-fetcher/0.1"
+
 func main() {
+	once := flag.Bool("once", false, "fetch every due source once, then exit")
+	flag.Parse()
+
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 	// main only handles the exit code; run returns errors so deferred
 	// cleanup (like closing the pool) always gets a chance to run.
-	if err := run(logger); err != nil {
+	if err := run(logger, *once); err != nil {
 		logger.Error("fetcher stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(logger *slog.Logger) error {
+func run(logger *slog.Logger, once bool) error {
 	// A missing .env is fine: in production the variables come from the environment.
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -50,16 +60,33 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	var activeSources int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM sources WHERE is_active").Scan(&activeSources); err != nil {
-		return err
+	// One client shared by every adapter: it reuses connections, and the
+	// timeout guarantees a dead source cannot hang a run forever.
+	httpClient := &http.Client{Timeout: cfg.HTTPTimeout}
+
+	r := runner.New(store.New(pool), logger,
+		remotive.New(httpClient, remotive.DefaultBaseURL, userAgent),
+	)
+
+	if once {
+		results, err := r.RunOnce(ctx)
+		if err != nil {
+			return err
+		}
+		failed := 0
+		for _, res := range results {
+			if res.Err != nil {
+				failed++
+			}
+		}
+		if failed > 0 {
+			return fmt.Errorf("%d of %d sources failed", failed, len(results))
+		}
+		return nil
 	}
 
-	logger.Info("connected to database",
-		"database", cfg.DBName,
-		"active_sources", activeSources,
-		"fetch_interval", cfg.FetchInterval,
-		"http_timeout", cfg.HTTPTimeout,
-	)
+	logger.Info("scheduler started", "database", cfg.DBName, "interval", cfg.FetchInterval)
+	r.Run(ctx, cfg.FetchInterval)
+	logger.Info("shutting down")
 	return nil
 }

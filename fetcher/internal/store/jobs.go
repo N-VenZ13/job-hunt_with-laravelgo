@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,18 +27,26 @@ type Source struct {
 	Key string
 	// Start time of the last successful fetch; nil if it never succeeded.
 	LastFetchedAt *time.Time
+	// Start time of the last attempt, failed or not; nil if never tried.
+	// Scheduling uses this one, so a source that keeps failing (for example
+	// with 429 Too Many Requests) is not retried more often than allowed.
+	LastAttemptAt *time.Time
 }
 
 // ActiveSources lists the sources the scheduler should consider.
 func (s *Store) ActiveSources(ctx context.Context) ([]Source, error) {
-	rows, err := s.pool.Query(ctx,
-		`SELECT id, key, last_fetched_at FROM sources WHERE is_active ORDER BY id`)
+	rows, err := s.pool.Query(ctx, `
+		SELECT s.id, s.key, s.last_fetched_at,
+		       (SELECT max(f.started_at) FROM fetch_logs f WHERE f.source_id = s.id)
+		FROM sources s
+		WHERE s.is_active
+		ORDER BY s.id`)
 	if err != nil {
 		return nil, fmt.Errorf("query sources: %w", err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Source, error) {
 		var src Source
-		err := row.Scan(&src.ID, &src.Key, &src.LastFetchedAt)
+		err := row.Scan(&src.ID, &src.Key, &src.LastFetchedAt, &src.LastAttemptAt)
 		return src, err
 	})
 }
@@ -117,7 +127,12 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 	// Rollback after a successful Commit is a no-op, so this is always safe.
 	defer tx.Rollback(ctx)
 
-	for _, j := range jobs {
+	// Sources are saved in parallel. If two transactions lock the same rows in
+	// a different order they can deadlock, so always go in dedup_hash order.
+	sorted := slices.Clone(jobs)
+	slices.SortFunc(sorted, func(a, b normalize.Job) int { return strings.Compare(a.DedupHash, b.DedupHash) })
+
+	for _, j := range sorted {
 		var listingID int64
 		var inserted bool
 		err := tx.QueryRow(ctx, upsertListing,
