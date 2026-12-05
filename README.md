@@ -45,6 +45,8 @@ flowchart LR
 | Input manual lewat tabel tersendiri yang dibaca fetcher | Semua lowongan melewati normalisasi dan deduplikasi yang sama |
 | PostgreSQL | Upsert (`ON CONFLICT`) dan full-text search bawaan |
 | Waktu disimpan dalam UTC | Ditampilkan dalam Asia/Jakarta di sisi website |
+| Paralel dengan `sync.WaitGroup`, bukan `errgroup` | Kegagalan satu sumber tidak boleh membatalkan sumber lain, jadi pembatalan otomatis `errgroup` tidak dibutuhkan; cukup standard library |
+| Lowongan disimpan berurutan menurut `dedup_hash` | Transaksi paralel selalu mengunci baris dengan urutan yang sama, sehingga terhindar dari deadlock |
 
 ## Struktur folder
 
@@ -74,6 +76,7 @@ npm install
 cp .env.example .env        # lalu isi DB_PASSWORD
 php artisan key:generate
 php artisan migrate
+php artisan db:seed           # daftar sumber data (tabel sources)
 composer run dev
 ```
 
@@ -81,14 +84,24 @@ Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNA
 
 ### Fetcher (Go)
 
-Jalankan migration Laravel terlebih dahulu, karena skema database dikelola oleh Laravel.
+Jalankan migration dan seeder Laravel terlebih dahulu, karena skema dan daftar sumber dikelola oleh Laravel.
 
 ```bash
 cd fetcher
 cp .env.example .env        # isi DB_PASSWORD, sama dengan web/.env
 go test ./...
-go run ./cmd/fetcher
+go run ./cmd/fetcher -once  # ambil semua sumber yang sudah waktunya, lalu keluar
+go run ./cmd/fetcher        # scheduler: langsung jalan, lalu tiap FETCH_INTERVAL; berhenti dengan Ctrl+C
 ```
+
+Cara kerja satu putaran:
+
+1. Ambil sumber yang aktif di tabel `sources` dan punya adapter di Go.
+2. Lewati sumber yang belum waktunya. Jarak minimum (`MinInterval`) ditentukan oleh tiap adapter sesuai ketentuan sumbernya, dan dihitung dari **percobaan terakhir** di `fetch_logs`, termasuk yang gagal, supaya sumber yang sedang error tidak diminta ulang terlalu sering.
+3. Ambil semua sumber yang sudah waktunya **secara paralel** (satu goroutine per sumber). Satu sumber yang gagal, timeout, atau bahkan panic tidak menghentikan sumber lain.
+4. Normalisasi, lalu simpan dalam satu transaksi per sumber, dan catat hasilnya ke `fetch_logs`.
+
+Hasil kosong dari sumber dianggap gagal dan tidak disimpan, karena menyimpan daftar kosong akan menutup semua lowongan sumber itu. Akibatnya, sumber yang benar-benar tidak punya lowongan akan tercatat gagal.
 
 #### Test database
 
