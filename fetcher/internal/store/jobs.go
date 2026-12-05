@@ -1,0 +1,213 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/normalize"
+)
+
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+func New(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool}
+}
+
+type Source struct {
+	ID  int64
+	Key string
+	// Start time of the last successful fetch; nil if it never succeeded.
+	LastFetchedAt *time.Time
+}
+
+// ActiveSources lists the sources the scheduler should consider.
+func (s *Store) ActiveSources(ctx context.Context) ([]Source, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT id, key, last_fetched_at FROM sources WHERE is_active ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("query sources: %w", err)
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Source, error) {
+		var src Source
+		err := row.Scan(&src.ID, &src.Key, &src.LastFetchedAt)
+		return src, err
+	})
+}
+
+type SaveResult struct {
+	Created int // listings seen for the first time
+	Updated int // listings that already existed (from this or another source)
+	Closed  int // listings no source lists anymore
+}
+
+// The first source to report a listing decides its content; later sightings
+// only move last_seen_at forward and reopen it if it had been closed.
+// (xmax = 0) is true only for a freshly inserted row, which tells us whether
+// ON CONFLICT took the insert or the update path.
+const upsertListing = `
+INSERT INTO job_listings (
+	title, company, location, city, country_code, remote_type, level,
+	salary_min, salary_max, salary_currency, salary_period, description,
+	dedup_hash, posted_at, first_seen_at, last_seen_at, created_at, updated_at
+) VALUES (
+	$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, now(), now()
+)
+ON CONFLICT (dedup_hash) DO UPDATE SET
+	last_seen_at = GREATEST(job_listings.last_seen_at, EXCLUDED.last_seen_at),
+	closed_at    = NULL,
+	updated_at   = now()
+RETURNING id, (xmax = 0) AS inserted`
+
+// The source row always follows the latest data from that source, including
+// which listing it belongs to, in case the title changed at the source.
+const upsertListingSource = `
+INSERT INTO job_listing_sources (
+	job_listing_id, source_id, external_id, url, raw,
+	first_seen_at, last_seen_at, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, $6, $6, now(), now())
+ON CONFLICT (source_id, external_id) DO UPDATE SET
+	job_listing_id = EXCLUDED.job_listing_id,
+	url            = EXCLUDED.url,
+	raw            = EXCLUDED.raw,
+	last_seen_at   = EXCLUDED.last_seen_at,
+	updated_at     = now()`
+
+// A listing is closed once every source that carries it has had a successful
+// fetch (sources.last_fetched_at) that no longer included it. A source that
+// never succeeded counts as still listing it. Only listings touched by the
+// current source are checked, which keeps the update small.
+const closeStaleListings = `
+UPDATE job_listings jl
+SET closed_at = $2, updated_at = now()
+WHERE jl.closed_at IS NULL
+  AND EXISTS (
+	SELECT 1 FROM job_listing_sources s
+	WHERE s.job_listing_id = jl.id AND s.source_id = $1
+  )
+  AND NOT EXISTS (
+	SELECT 1
+	FROM job_listing_sources s
+	JOIN sources src ON src.id = s.source_id
+	WHERE s.job_listing_id = jl.id
+	  AND (src.last_fetched_at IS NULL OR s.last_seen_at >= src.last_fetched_at)
+  )`
+
+// SaveFetch stores the result of one successful fetch of one source.
+// Everything happens in a single transaction: either the whole batch is
+// saved, or nothing is, and last_fetched_at is left untouched.
+//
+// startedAt must be the moment the fetch began. It is stored as
+// last_seen_at and as sources.last_fetched_at, which is what makes the
+// stale-listing check above work.
+func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Time, jobs []normalize.Job) (SaveResult, error) {
+	var res SaveResult
+	startedAt = startedAt.UTC()
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return res, fmt.Errorf("begin: %w", err)
+	}
+	// Rollback after a successful Commit is a no-op, so this is always safe.
+	defer tx.Rollback(ctx)
+
+	for _, j := range jobs {
+		var listingID int64
+		var inserted bool
+		err := tx.QueryRow(ctx, upsertListing,
+			j.Title, j.Company, nullIfEmpty(j.Location), nullIfEmpty(j.City), nullIfEmpty(j.CountryCode),
+			j.RemoteType, j.Level,
+			j.Salary.Min, j.Salary.Max, nullIfEmpty(j.Salary.Currency), nullIfEmpty(j.Salary.Period),
+			nullIfEmpty(j.Description), j.DedupHash, j.PostedAt, startedAt,
+		).Scan(&listingID, &inserted)
+		if err != nil {
+			return SaveResult{}, fmt.Errorf("upsert listing %q (external id %s): %w", j.Title, j.ExternalID, err)
+		}
+
+		if _, err := tx.Exec(ctx, upsertListingSource,
+			listingID, sourceID, j.ExternalID, j.URL, rawJSON(j.Raw), startedAt,
+		); err != nil {
+			return SaveResult{}, fmt.Errorf("upsert listing source (external id %s): %w", j.ExternalID, err)
+		}
+
+		if inserted {
+			res.Created++
+		} else {
+			res.Updated++
+		}
+	}
+
+	if _, err := tx.Exec(ctx,
+		`UPDATE sources SET last_fetched_at = $2, updated_at = now() WHERE id = $1`,
+		sourceID, startedAt,
+	); err != nil {
+		return SaveResult{}, fmt.Errorf("update source: %w", err)
+	}
+
+	tag, err := tx.Exec(ctx, closeStaleListings, sourceID, startedAt)
+	if err != nil {
+		return SaveResult{}, fmt.Errorf("close stale listings: %w", err)
+	}
+	res.Closed = int(tag.RowsAffected())
+
+	if err := tx.Commit(ctx); err != nil {
+		return SaveResult{}, fmt.Errorf("commit: %w", err)
+	}
+	return res, nil
+}
+
+type FetchLog struct {
+	SourceID  int64
+	StartedAt time.Time
+	Duration  time.Duration
+	Fetched   int
+	Result    SaveResult
+	Err       error // nil means success
+}
+
+// LogFetch records one attempt, successful or not. It runs outside the
+// SaveFetch transaction so failures are logged even when nothing was saved.
+func (s *Store) LogFetch(ctx context.Context, l FetchLog) error {
+	status := "success"
+	var errText *string
+	if l.Err != nil {
+		status = "failed"
+		msg := l.Err.Error()
+		errText = &msg
+	}
+
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO fetch_logs (
+			source_id, status, fetched_count, created_count, updated_count,
+			duration_ms, error, started_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		l.SourceID, status, l.Fetched, l.Result.Created, l.Result.Updated,
+		l.Duration.Milliseconds(), errText, l.StartedAt.UTC(),
+	)
+	if err != nil {
+		return fmt.Errorf("insert fetch log: %w", err)
+	}
+	return nil
+}
+
+// Empty strings from the normalizer mean "unknown" and are stored as NULL,
+// so queries like "WHERE city IS NULL" mean what they say.
+func nullIfEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func rawJSON(raw json.RawMessage) any {
+	if len(raw) == 0 {
+		return nil // untyped nil, so pgx sends SQL NULL rather than JSON null
+	}
+	return raw
+}

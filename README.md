@@ -90,6 +90,25 @@ go test ./...
 go run ./cmd/fetcher
 ```
 
+#### Test database
+
+Test paket `internal/store` berjalan terhadap PostgreSQL sungguhan (perilaku `ON CONFLICT`, constraint, dan transaksi hanya bisa dibuktikan di database). Test ini **mengosongkan tabel**, jadi selalu memakai database terpisah:
+
+```bash
+# sekali saja, sebagai superuser postgres
+psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE jobhunt_test OWNER jobhunt;"
+
+# samakan skemanya lewat migration Laravel (env var mengalahkan nilai di .env)
+cd web
+DB_DATABASE=jobhunt_test php artisan migrate
+
+# isi TEST_DB_DATABASE=jobhunt_test di fetcher/.env, lalu
+cd ../fetcher
+go test ./internal/store -v
+```
+
+Tanpa `TEST_DB_DATABASE`, test database dilewati (skip). Sebagai pengaman, test menolak berjalan jika nama database tidak berakhiran `_test` atau sama dengan `DB_DATABASE`. Ulangi `migrate` ke `jobhunt_test` setiap kali ada migration baru.
+
 ## Sumber data
 
 Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publik), dengan mengikuti ketentuan pemakaian masing-masing. Setiap lowongan di website menyebut sumbernya dan menautkan ke halaman aslinya.
