@@ -1,0 +1,208 @@
+// Package runner decides which sources are due, fetches them in parallel and
+// stores the results. It knows nothing about any specific source.
+package runner
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/normalize"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/store"
+)
+
+// Store is the part of store.Store the runner needs. Declaring it here lets
+// tests use an in-memory fake instead of a database.
+type Store interface {
+	ActiveSources(ctx context.Context) ([]store.Source, error)
+	SaveFetch(ctx context.Context, sourceID int64, startedAt time.Time, jobs []normalize.Job) (store.SaveResult, error)
+	LogFetch(ctx context.Context, l store.FetchLog) error
+}
+
+var _ Store = (*store.Store)(nil)
+
+const (
+	// Ticks drift by a few milliseconds. Without slack, a source with a 6h
+	// interval on an hourly ticker could miss its slot by a hair and wait 7h.
+	dueSlack = time.Minute
+
+	// Writing the fetch log must still work while shutting down.
+	logTimeout = 5 * time.Second
+)
+
+// ErrNoListings is returned when a source yields nothing usable. Saving an
+// empty batch would close every listing of that source, which is far more
+// likely to be an outage or a format change than a real empty board.
+var ErrNoListings = errors.New("no usable listings")
+
+type Runner struct {
+	store   Store
+	sources map[string]source.Source
+	logger  *slog.Logger
+	now     func() time.Time
+}
+
+func New(st Store, logger *slog.Logger, sources ...source.Source) *Runner {
+	r := &Runner{
+		store:   st,
+		sources: make(map[string]source.Source, len(sources)),
+		logger:  logger,
+		now:     time.Now,
+	}
+	for _, s := range sources {
+		r.sources[s.Key()] = s
+	}
+	return r
+}
+
+type Result struct {
+	Key      string
+	Fetched  int // listings returned by the source
+	Skipped  int // listings the normalizer rejected
+	Saved    store.SaveResult
+	Duration time.Duration
+	Err      error
+}
+
+// Run fetches once right away and then on every tick until ctx is cancelled.
+func (r *Runner) Run(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		if _, err := r.RunOnce(ctx); err != nil {
+			r.logger.Error("run failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// RunOnce fetches every active source that is due, all at the same time.
+// A failing source never stops the others; its error is in its Result.
+func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
+	active, err := r.store.ActiveSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list sources: %w", err)
+	}
+
+	type task struct {
+		id  int64
+		src source.Source
+	}
+	var due []task
+	now := r.now()
+	for _, s := range active {
+		src, ok := r.sources[s.Key]
+		if !ok {
+			r.logger.Warn("active source has no adapter", "source", s.Key)
+			continue
+		}
+		if s.LastAttemptAt != nil {
+			next := s.LastAttemptAt.Add(src.MinInterval() - dueSlack)
+			if now.Before(next) {
+				r.logger.Info("source not due yet", "source", s.Key, "next_after", next.Round(time.Second))
+				continue
+			}
+		}
+		due = append(due, task{s.ID, src})
+	}
+
+	// Each goroutine writes only its own slot, so no mutex is needed.
+	results := make([]Result, len(due))
+	var wg sync.WaitGroup
+	for i, t := range due {
+		wg.Go(func() { results[i] = r.runOne(ctx, t.id, t.src) })
+	}
+	wg.Wait()
+
+	failed := 0
+	for _, res := range results {
+		if res.Err != nil {
+			failed++
+		}
+	}
+	r.logger.Info("run finished", "fetched_sources", len(results), "failed", failed)
+	return results, nil
+}
+
+func (r *Runner) runOne(ctx context.Context, sourceID int64, src source.Source) (res Result) {
+	res.Key = src.Key()
+	startedAt := r.now()
+
+	defer func() {
+		// A bug in one adapter must not take the whole process down.
+		if p := recover(); p != nil {
+			res.Err = fmt.Errorf("panic: %v", p)
+		}
+		res.Duration = r.now().Sub(startedAt)
+		r.record(ctx, sourceID, startedAt, res)
+	}()
+
+	raw, err := src.Fetch(ctx)
+	if err != nil {
+		res.Err = fmt.Errorf("fetch: %w", err)
+		return res
+	}
+	res.Fetched = len(raw)
+
+	jobs := make([]normalize.Job, 0, len(raw))
+	for _, rj := range raw {
+		j, err := normalize.Normalize(rj)
+		if err != nil {
+			res.Skipped++
+			r.logger.Warn("skipping listing", "source", res.Key, "external_id", rj.ExternalID, "error", err)
+			continue
+		}
+		jobs = append(jobs, j)
+	}
+	if len(jobs) == 0 {
+		res.Err = ErrNoListings
+		return res
+	}
+
+	res.Saved, err = r.store.SaveFetch(ctx, sourceID, startedAt, jobs)
+	if err != nil {
+		res.Err = fmt.Errorf("save: %w", err)
+	}
+	return res
+}
+
+func (r *Runner) record(ctx context.Context, sourceID int64, startedAt time.Time, res Result) {
+	attrs := []any{
+		"source", res.Key,
+		"fetched", res.Fetched,
+		"skipped", res.Skipped,
+		"created", res.Saved.Created,
+		"updated", res.Saved.Updated,
+		"closed", res.Saved.Closed,
+		"duration", res.Duration.Round(time.Millisecond),
+	}
+	if res.Err != nil {
+		r.logger.Error("source failed", append(attrs, "error", res.Err)...)
+	} else {
+		r.logger.Info("source done", attrs...)
+	}
+
+	// Detached from ctx: a fetch cancelled by Ctrl+C should still be logged.
+	logCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), logTimeout)
+	defer cancel()
+	err := r.store.LogFetch(logCtx, store.FetchLog{
+		SourceID:  sourceID,
+		StartedAt: startedAt,
+		Duration:  res.Duration,
+		Fetched:   res.Fetched,
+		Result:    res.Saved,
+		Err:       res.Err,
+	})
+	if err != nil {
+		r.logger.Error("could not write fetch log", "source", res.Key, "error", err)
+	}
+}
