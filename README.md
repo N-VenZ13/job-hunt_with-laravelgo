@@ -92,7 +92,13 @@ go run ./cmd/fetcher
 
 ## Sumber data
 
-Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publik), dengan mengikuti ketentuan pemakaian masing-masing. Daftar sumber beserta atribusinya akan ditulis di sini.
+Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publik), dengan mengikuti ketentuan pemakaian masing-masing. Setiap lowongan di website menyebut sumbernya dan menautkan ke halaman aslinya.
+
+| Sumber | Akses | Frekuensi | Ketentuan yang diikuti |
+|---|---|---|---|
+| [Remotive](https://remotive.com) | API publik `remotive.com/api/remote-jobs` | Maks. 4× sehari (interval 6 jam) | Menautkan ke URL Remotive dan menyebut Remotive sebagai sumber; lowongan tidak ditampilkan di balik pendaftaran/email; data API tertunda 24 jam |
+
+Hanya kategori terkait IT yang diambil dari Remotive.
 
 ## Batasan
 
