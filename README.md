@@ -63,7 +63,7 @@ flowchart LR
 - Composer 2
 - Node.js 22+
 - PostgreSQL (dikembangkan dengan PostgreSQL 18)
-- Go (bagian fetcher, menyusul)
+- Go 1.27+
 
 ### Website (Laravel)
 
@@ -78,6 +78,17 @@ composer run dev
 ```
 
 Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNAME` di `.env`.
+
+### Fetcher (Go)
+
+Jalankan migration Laravel terlebih dahulu, karena skema database dikelola oleh Laravel.
+
+```bash
+cd fetcher
+cp .env.example .env        # isi DB_PASSWORD, sama dengan web/.env
+go test ./...
+go run ./cmd/fetcher
+```
 
 ## Sumber data
 
