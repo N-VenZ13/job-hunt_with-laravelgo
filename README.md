@@ -1,0 +1,94 @@
+# Job Hunt
+
+> Semua lowongan developer junior, satu tempat, tanpa buka 10 website.
+
+Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Pengguna juga bisa menyimpan preferensi dan menerima notifikasi email saat ada lowongan yang cocok.
+
+> **Status:** dalam pengembangan (Tahap 1: MVP).
+
+## Arsitektur
+
+Project ini terdiri dari dua aplikasi yang berbagi satu database PostgreSQL:
+
+```mermaid
+flowchart LR
+    subgraph Go["fetcher (Go)"]
+        S[Scheduler] --> F[Fetcher paralel]
+        F --> N[Normalizer]
+        N --> D[Deduplikasi]
+    end
+    subgraph Sumber["Sumber terbuka"]
+        A1[API / RSS publik]
+        A2[Greenhouse / Lever]
+        A3[Input manual]
+    end
+    Sumber --> F
+    D --> DB[(PostgreSQL)]
+    DB --> W
+    subgraph Laravel["web (Laravel)"]
+        W[Website: cari & filter]
+        M[Matcher + queue] --> E[Email notifikasi]
+    end
+    DB --> M
+```
+
+- **fetcher (Go)** berjalan di belakang layar: mengambil data dari banyak sumber secara bersamaan (goroutine), menormalisasi, menghapus duplikat, lalu menyimpan ke database.
+- **web (Laravel)** adalah website untuk pengguna: pencarian, filter, akun, preferensi, tracker lamaran, dan notifikasi email.
+
+## Keputusan desain
+
+| Keputusan | Alasan |
+|---|---|
+| Go dan Laravel berbagi database, tanpa API internal | Paling sederhana; fetcher dan website bisa berjalan atau mati secara independen |
+| Hanya Laravel yang memegang migration | Satu sumber kebenaran untuk skema; Go hanya membaca/menulis data |
+| Setiap sumber data adalah *adapter* terpisah | Sumber baru bisa ditambah tanpa mengubah kode inti |
+| Input manual lewat tabel tersendiri yang dibaca fetcher | Semua lowongan melewati normalisasi dan deduplikasi yang sama |
+| PostgreSQL | Upsert (`ON CONFLICT`) dan full-text search bawaan |
+| Waktu disimpan dalam UTC | Ditampilkan dalam Asia/Jakarta di sisi website |
+
+## Struktur folder
+
+```
+.
+├── web/        # Aplikasi Laravel (website, auth, matcher, email)
+├── fetcher/    # Worker Go (scheduler, fetcher, normalizer, dedup)
+└── docs/       # Catatan desain
+```
+
+## Menjalankan secara lokal
+
+### Kebutuhan
+
+- PHP 8.3+ (dikembangkan dengan PHP 8.4) dengan ekstensi `pdo_pgsql`
+- Composer 2
+- Node.js 22+
+- PostgreSQL (dikembangkan dengan PostgreSQL 18)
+- Go (bagian fetcher, menyusul)
+
+### Website (Laravel)
+
+```bash
+cd web
+composer install
+npm install
+cp .env.example .env        # lalu isi DB_PASSWORD
+php artisan key:generate
+php artisan migrate
+composer run dev
+```
+
+Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNAME` di `.env`.
+
+## Sumber data
+
+Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publik), dengan mengikuti ketentuan pemakaian masing-masing. Daftar sumber beserta atribusinya akan ditulis di sini.
+
+## Batasan
+
+- Sumber terbuka didominasi lowongan remote/internasional, sehingga lowongan lokal (misalnya Palembang) masih terbatas dan bergantung pada input manual.
+
+## Roadmap
+
+- [ ] **Tahap 1:** adapter sumber + scheduler, normalisasi + deduplikasi, halaman daftar lowongan dengan pencarian dan filter
+- [ ] **Tahap 2:** akun pengguna, preferensi, bookmark + tracker lamaran, email notifikasi harian
+- [ ] **Tahap 3:** auto-tagging stack, halaman statistik, health dashboard sumber, benchmark fetch paralel vs berurutan
