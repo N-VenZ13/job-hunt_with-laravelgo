@@ -1,0 +1,60 @@
+{
+  "0-legal-notice": "Synthetic fixture shaped like the Remotive API response. Not real listings.",
+  "job-count": 5,
+  "total-job-count": 5,
+  "jobs": [
+    {
+      "id": 1001,
+      "url": "https://remotive.com/remote-jobs/software-dev/backend-developer-1001",
+      "title": "Junior Backend Developer (Go)",
+      "company_name": "Acme Labs",
+      "company_logo": "",
+      "category": "Software Development",
+      "tags": ["go", "postgresql"],
+      "job_type": "full_time",
+      "publication_date": "2026-12-02T20:02:27",
+      "candidate_required_location": "Worldwide",
+      "salary": "$40k - $55k",
+      "description": "<p>Build <strong>APIs</strong> in Go.</p>"
+    },
+    {
+      "id": 1002,
+      "url": "https://remotive.com/remote-jobs/customer-support/support-agent-1002",
+      "title": "Support Agent",
+      "company_name": "Helpful Inc",
+      "category": "Customer Service",
+      "tags": [],
+      "job_type": "part_time",
+      "publication_date": "2026-12-01T08:00:00",
+      "candidate_required_location": "USA",
+      "salary": "",
+      "description": "<p>Answer tickets.</p>"
+    },
+    {
+      "id": 1003,
+      "url": "https://remotive.com/remote-jobs/devops/platform-engineer-1003",
+      "title": "Platform Engineer",
+      "company_name": "Cloudy",
+      "category": "DevOps",
+      "tags": ["kubernetes"],
+      "job_type": "",
+      "publication_date": "not-a-date",
+      "candidate_required_location": "APAC",
+      "salary": "",
+      "description": "<p>Run clusters.</p>"
+    },
+    {
+      "id": 0,
+      "url": "https://remotive.com/remote-jobs/software-dev/missing-id",
+      "title": "Item without id",
+      "company_name": "Broken",
+      "category": "Software Development",
+      "publication_date": "2026-12-01T08:00:00"
+    },
+    {
+      "id": "not-a-number",
+      "title": "Malformed item",
+      "category": "Software Development"
+    }
+  ]
+}
