@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\JobListing;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Query string filters of the job list, e.g. /?q=laravel&level=junior.
+ */
+class JobListingIndexRequest extends FormRequest
+{
+    /**
+     * Invalid filters only come from edited URLs. Redirecting "back" could
+     * point at the same bad URL and loop, so go to the plain list instead.
+     */
+    protected $redirectRoute = 'jobs.index';
+
+    public function authorize(): bool
+    {
+        return true; // public page
+    }
+
+    public function rules(): array
+    {
+        return [
+            'q' => ['nullable', 'string', 'max:100'],
+            'location' => ['nullable', 'string', 'max:100'],
+            'remote' => ['nullable', Rule::in(array_keys(JobListing::REMOTE_TYPES))],
+            'level' => ['nullable', Rule::in(array_keys(JobListing::LEVELS))],
+        ];
+    }
+}

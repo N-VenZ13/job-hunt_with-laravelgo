@@ -82,6 +82,27 @@ composer run dev
 
 Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNAME` di `.env`.
 
+Halaman yang tersedia:
+
+- `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci (judul atau perusahaan, tidak membedakan huruf besar/kecil), filter lokasi, tipe kerja (remote/hybrid/on-site), dan level. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
+- `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
+
+Waktu disimpan dalam UTC dan ditampilkan dalam WIB (`display_timezone` di `config/app.php`).
+
+#### Test
+
+Feature test Laravel memakai PostgreSQL, bukan SQLite, karena skemanya memakai fitur khas PostgreSQL (`ILIKE`, CHECK constraint, `jsonb`). Database test-nya terpisah dari milik test Go:
+
+```bash
+# sekali saja, sebagai superuser postgres
+psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE jobhunt_web_test OWNER jobhunt;"
+
+cd web
+php artisan test
+```
+
+Nama database test diatur di `phpunit.xml`, dan skemanya dibuat ulang otomatis oleh `RefreshDatabase`. Sebagai pengaman, test menolak berjalan jika nama database tidak berakhiran `_test`.
+
 ### Fetcher (Go)
 
 Jalankan migration dan seeder Laravel terlebih dahulu, karena skema dan daftar sumber dikelola oleh Laravel.
@@ -135,6 +156,7 @@ Hanya kategori terkait IT yang diambil dari Remotive.
 ## Batasan
 
 - Sumber terbuka didominasi lowongan remote/internasional, sehingga lowongan lokal (misalnya Palembang) masih terbatas dan bergantung pada input manual.
+- Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
 ## Roadmap
 
