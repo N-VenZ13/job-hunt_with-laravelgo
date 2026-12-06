@@ -142,11 +142,18 @@ return [
     |
     */
 
-    // Only what this project uses for now. Email verification, profile and
-    // password updates, two-factor auth and passkeys can be switched on later.
+    // Only what this project uses for now. Profile and password updates,
+    // two-factor auth and passkeys can be switched on later. Verification is
+    // not required to use the site; it gates the daily alert email only.
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
+        Features::emailVerification(),
+    ],
+
+    // After clicking the link in the verification email.
+    'redirects' => [
+        'email-verification' => '/alerts',
     ],
 
 ];
