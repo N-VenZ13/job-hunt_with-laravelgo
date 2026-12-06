@@ -9,6 +9,8 @@ Route::get('/', [JobListingController::class, 'index'])->name('jobs.index');
 Route::get('/jobs/{job}', [JobListingController::class, 'show'])->whereNumber('job')->name('jobs.show');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/jobs/{job}/track', [JobListingController::class, 'track'])->whereNumber('job')->name('jobs.track');
+
     Route::resource('alerts', JobAlertController::class)
         ->except('show')
         ->where(['alert' => '[0-9]+']);

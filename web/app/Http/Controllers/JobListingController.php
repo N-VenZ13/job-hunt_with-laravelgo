@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\JobListingIndexRequest;
 use App\Models\JobListing;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -46,5 +47,17 @@ class JobListingController extends Controller
             'job' => $job,
             'application' => $request->user()?->jobApplications()->whereBelongsTo($job)->first(),
         ]);
+    }
+
+    /**
+     * Where the job page sends guests who want to track a job. The route sits
+     * behind the auth middleware, which remembers it as the "intended" URL,
+     * so after login or registration the user lands back on this job's
+     * tracker form. The target is always a job page, never a URL taken from
+     * the request, so this cannot be used as an open redirect.
+     */
+    public function track(JobListing $job): RedirectResponse
+    {
+        return to_route('jobs.show', $job)->withFragment('tracker');
     }
 }
