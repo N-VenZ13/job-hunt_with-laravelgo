@@ -5,6 +5,10 @@
 @section('content')
     <a href="{{ route('jobs.index') }}" class="text-sm text-sky-700 hover:underline">&larr; Semua lowongan</a>
 
+    @if (session('status'))
+        <p class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
+    @endif
+
     <article class="mt-4 rounded-lg border border-slate-200 bg-white p-6">
         @if ($job->closed_at)
             <p class="mb-4 rounded-md bg-slate-100 px-4 py-3 text-sm text-slate-700">
@@ -35,6 +39,58 @@
                 </a>
             @endforeach
         </div>
+
+        <section id="tracker" class="mt-6 rounded-md border border-slate-200 bg-slate-50 p-4">
+            @auth
+                @if ($application)
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="text-sm font-semibold text-slate-700">Di tracker Anda</h2>
+                        @include('applications.partials.status-badge', ['status' => $application->status])
+                    </div>
+                    <form method="POST" action="{{ route('applications.update', $application) }}" class="mt-3 space-y-3">
+                        @csrf
+                        @method('PUT')
+                        <div>
+                            <label for="status" class="block text-xs font-medium text-slate-600">Status</label>
+                            <select id="status" name="status" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm sm:w-56">
+                                @foreach (\App\Enums\ApplicationStatus::cases() as $status)
+                                    <option value="{{ $status->value }}" @selected(old('status', $application->status->value) === $status->value)>{{ $status->label() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="notes" class="block text-xs font-medium text-slate-600">Catatan pribadi</label>
+                            <textarea id="notes" name="notes" rows="3" maxlength="{{ \App\Models\JobApplication::NOTES_MAX_LENGTH }}"
+                                      placeholder="Misalnya: kontak HR, tanggal interview, gaji yang ditawarkan"
+                                      class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">{{ old('notes', $application->notes) }}</textarea>
+                            @error('notes')
+                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <button type="submit" class="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Simpan perubahan</button>
+                    </form>
+                    <form method="POST" action="{{ route('applications.destroy', $application) }}" class="mt-3"
+                          onsubmit="return confirm('Hapus lowongan ini dari tracker?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="text-sm text-red-600 hover:underline">Hapus dari tracker</button>
+                    </form>
+                @else
+                    <form method="POST" action="{{ route('applications.store') }}" class="flex flex-wrap items-center justify-between gap-3">
+                        @csrf
+                        <input type="hidden" name="job_listing_id" value="{{ $job->id }}">
+                        <p class="text-sm text-slate-600">Simpan lowongan ini untuk mencatat perkembangan lamaran Anda.</p>
+                        <button type="submit" class="rounded-md bg-white px-4 py-2 text-sm font-semibold text-sky-700 ring-1 ring-sky-600 hover:bg-sky-50">Simpan ke tracker</button>
+                    </form>
+                @endif
+            @else
+                <p class="text-sm text-slate-600">
+                    <a href="{{ route('login') }}" class="font-medium text-sky-700 hover:underline">Masuk</a> atau
+                    <a href="{{ route('register') }}" class="font-medium text-sky-700 hover:underline">daftar</a>
+                    untuk menyimpan lowongan ini dan mencatat lamaran Anda.
+                </p>
+            @endauth
+        </section>
 
         @if ($job->description)
             <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Deskripsi</h2>
