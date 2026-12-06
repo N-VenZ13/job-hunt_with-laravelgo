@@ -46,7 +46,19 @@ func TestLooksLikeITRole(t *testing.T) {
 		{"Customer Success Engineer", false},
 		{"Senior Product Owner, Mobile", false},
 
+		// Engineering outside software (real titles from a staffing agency board).
+		{"Civil Engineering", false},
+		{"Geotech Engineer", false},
+		{"Mine Plan Engineer Section Head", false},
+		{"Sr. Electrical Engineer", false},
+		{"Infrastructure & Support Services Superintendent", false},
+		{"Mechanical Engineer", false},
+		{"Process Engineer, Refinery", false},
+
 		// Exclusion words are whole words too, and only exclude IT matches.
+		{"Penetration Tester", true},
+		{"Web Programmer / Application Developer", true},
+		{"Determine Pipeline Engineer", true}, // "mine" inside a word
 		{"Engineering Manager, Payments", true},
 		{"Developer Advocate", true},
 		{"Data Engineer, Marketing Analytics", false}, // honest trade-off: excluded
