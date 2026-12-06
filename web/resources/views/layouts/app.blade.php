@@ -8,9 +8,24 @@
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
     <header class="border-b border-slate-200 bg-white">
-        <div class="mx-auto max-w-4xl px-4 py-5">
-            <a href="{{ route('jobs.index') }}" class="text-xl font-bold text-slate-900">{{ config('app.name') }}</a>
-            <p class="mt-1 text-sm text-slate-500">Lowongan developer dari banyak sumber, dalam satu tempat.</p>
+        <div class="mx-auto flex max-w-4xl items-start justify-between gap-4 px-4 py-5">
+            <div>
+                <a href="{{ route('jobs.index') }}" class="text-xl font-bold text-slate-900">{{ config('app.name') }}</a>
+                <p class="mt-1 text-sm text-slate-500">Lowongan developer dari banyak sumber, dalam satu tempat.</p>
+            </div>
+            <nav class="flex shrink-0 items-center gap-4 text-sm">
+                @auth
+                    <span class="text-slate-600">{{ auth()->user()->name }}</span>
+                    {{-- Logout is a POST with a CSRF token, so another site cannot log users out with a link. --}}
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="text-sky-700 hover:underline">Keluar</button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="text-sky-700 hover:underline">Masuk</a>
+                    <a href="{{ route('register') }}" class="rounded-md bg-sky-600 px-3 py-1.5 font-semibold text-white hover:bg-sky-700">Daftar</a>
+                @endauth
+            </nav>
         </div>
     </header>
 
