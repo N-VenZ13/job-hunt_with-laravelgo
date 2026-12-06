@@ -84,9 +84,9 @@
                     </form>
                 @endif
             @else
+                {{-- Through jobs.track, so login or registration comes back here. --}}
                 <p class="text-sm text-slate-600">
-                    <a href="{{ route('login') }}" class="font-medium text-sky-700 hover:underline">Masuk</a> atau
-                    <a href="{{ route('register') }}" class="font-medium text-sky-700 hover:underline">daftar</a>
+                    <a href="{{ route('jobs.track', $job) }}" class="font-medium text-sky-700 hover:underline">Masuk atau daftar</a>
                     untuk menyimpan lowongan ini dan mencatat lamaran Anda.
                 </p>
             @endauth

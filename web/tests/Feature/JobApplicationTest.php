@@ -259,6 +259,34 @@ class JobApplicationTest extends TestCase
             ->assertDontSee('Simpan ke tracker');
     }
 
+    public function test_a_guest_comes_back_to_the_job_after_logging_in(): void
+    {
+        $job = JobListing::factory()->create();
+        $user = User::factory()->create(['email' => 'budi@example.com']);
+
+        $this->get(route('jobs.show', $job))->assertSee(route('jobs.track', $job));
+        $this->get(route('jobs.track', $job))->assertRedirect(route('login'));
+
+        $this->post(route('login'), ['email' => 'budi@example.com', 'password' => 'password'])
+            ->assertRedirect(route('jobs.track', $job));
+        $this->actingAs($user)->get(route('jobs.track', $job))
+            ->assertRedirect(route('jobs.show', $job).'#tracker');
+    }
+
+    public function test_a_guest_who_registers_also_comes_back_to_the_job(): void
+    {
+        $job = JobListing::factory()->create();
+
+        $this->get(route('jobs.track', $job))->assertRedirect(route('login'));
+
+        $this->post(route('register'), [
+            'name' => 'Budi',
+            'email' => 'budi@example.com',
+            'password' => 'rahasia-panjang',
+            'password_confirmation' => 'rahasia-panjang',
+        ])->assertRedirect(route('jobs.track', $job));
+    }
+
     public function test_a_tracked_job_cannot_be_deleted_but_an_untracked_one_can(): void
     {
         $untracked = JobListing::factory()->create();

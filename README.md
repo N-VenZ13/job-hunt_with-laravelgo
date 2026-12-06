@@ -4,7 +4,7 @@
 
 Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
 
-> **Status:** Tahap 1 (MVP) selesai. Berikutnya Tahap 2: akun pengguna, preferensi, tracker lamaran, dan notifikasi email.
+> **Status:** Tahap 1 (MVP) dan Tahap 2 (fitur pengguna) selesai. Berikutnya Tahap 3: auto-tagging stack, statistik, health dashboard sumber, dan benchmark.
 
 ## Arsitektur
 
@@ -27,15 +27,16 @@ flowchart LR
     A3 -.-> F
     D --> DB[(PostgreSQL)]
     subgraph Laravel["web (Laravel)"]
-        W[Website: cari & filter]
-        M[Matcher + queue] -.-> E[Email notifikasi]
+        W[Website: cari & filter,<br/>akun, alert, tracker]
+        SC[Scheduler 07.00 WIB] --> Q[Queue]
+        Q --> M[Matcher] --> E[Email ringkasan harian]
     end
     DB --> W
-    DB -.-> M
+    DB --> M
 ```
 
 - **fetcher (Go)** berjalan di belakang layar: mengambil data dari banyak sumber secara bersamaan (goroutine), menormalisasi, menghapus duplikat, lalu menyimpan ke database. Setiap sumber adalah *adapter* terpisah dengan jadwalnya sendiri.
-- **web (Laravel)** adalah website untuk pengguna: pencarian dan filter lowongan. Akun, preferensi, tracker lamaran, dan notifikasi email masuk Tahap 2.
+- **web (Laravel)** adalah website untuk pengguna: pencarian dan filter lowongan, akun, alert (pencarian tersimpan), dan tracker lamaran. Setiap pagi scheduler-nya memasukkan pekerjaan ke queue, lalu worker mencocokkan lowongan baru dengan alert dan mengirim satu email ringkasan per pengguna.
 
 ## Keputusan desain
 
@@ -61,7 +62,8 @@ flowchart LR
 ```
 .
 ├── web/                      # Aplikasi Laravel: website, migration, seeder
-│   ├── app/Models/           # JobListing, Source
+│   ├── app/Models/           # JobListing, Source, JobAlert, JobApplication
+│   ├── app/Jobs/, app/Mail/  # Pengiriman email alert lewat queue
 │   └── database/migrations/  # Satu-satunya pemilik skema database
 └── fetcher/                  # Worker Go
     ├── cmd/fetcher/          # Program utama: scheduler, flag -once
@@ -214,7 +216,6 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Workable hanya memberi tanggal publikasi tanpa jam, sehingga jam yang tampil (07.00 WIB, yaitu tengah malam UTC) tidak bermakna. Workable juga hanya memberi tanda "boleh remote"; lowongan tanpa tanda itu bisa on-site atau hybrid, jadi tipe kerjanya ditampilkan sebagai tidak diketahui.
 - Banyak akun Workable perusahaan Indonesia yang dicek mengembalikan nol lowongan lewat endpoint publik, walaupun akunnya ada. Penyebabnya belum diketahui.
 - Email alert dikirim *at-least-once*: dalam kasus yang sangat jarang (email sudah terkirim tetapi transaksi database gagal di-commit), retry bisa mengirim email yang sama dua kali. Kebalikannya, email yang hilang, dianggap lebih buruk.
-- Tamu yang menekan "Masuk" di halaman detail lowongan kembali ke beranda setelah login, bukan ke lowongan tadi.
 - Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
 ## Roadmap
@@ -222,6 +223,10 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - [x] **Tahap 1:** adapter sumber + scheduler, normalisasi + deduplikasi, halaman daftar lowongan dengan pencarian dan filter
   - 3 jenis adapter (Remotive, Greenhouse, Workable) untuk 6 sumber, diambil paralel dengan jadwal per sumber
   - Lowongan yang hilang dari sumbernya ditutup otomatis, dan dibuka lagi kalau muncul kembali
+- [x] **Tahap 2:** akun pengguna, preferensi, bookmark + tracker lamaran, email notifikasi harian
+  - Akun dengan Laravel Fortify: daftar, masuk, reset password, verifikasi email
+  - Alert sebagai preferensi (pencarian tersimpan), maksimal 10 per pengguna, dijaga Policy
+  - Tracker lamaran dengan 5 status dan catatan, penyimpanan idempoten
+  - Email ringkasan harian lewat scheduler + queue, tanpa pengiriman ganda, hanya ke email terverifikasi
 - [ ] **Berikutnya (opsional):** adapter Lever, input manual dari admin, docker-compose untuk menjalankan semuanya dengan satu perintah
-- [ ] **Tahap 2:** akun pengguna, preferensi, bookmark + tracker lamaran, email notifikasi harian
 - [ ] **Tahap 3:** auto-tagging stack, halaman statistik, health dashboard sumber, benchmark fetch paralel vs berurutan
