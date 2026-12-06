@@ -159,7 +159,7 @@ Satu adapter Greenhouse melayani banyak perusahaan. Kolom `adapter` di tabel `so
 ## Batasan
 
 - Sumber terbuka didominasi lowongan remote/internasional, sehingga lowongan lokal (misalnya Palembang) masih terbatas dan bergantung pada input manual.
-- Filter posisi IT berdasarkan judul bisa salah: "Product Manager - Developer Experience" ikut lolos karena kata "Developer".
+- Filter posisi IT berdasarkan judul bisa salah. Judul yang mengandung kata non-IT (product manager, sales, marketing, recruiter, technician, dan sejenisnya) ditolak walaupun ada kata "Engineer" atau "Developer". Akibatnya, posisi IT yang menyebut tim non-IT, misalnya "Data Engineer, Marketing Analytics", ikut tertolak.
 - Perusahaan sering membuka posisi yang sama di beberapa kantor sebagai posting terpisah. Posting-posting itu digabung menjadi satu lowongan, tetapi lokasi yang tersimpan hanya dari posting yang pertama tersimpan.
 - Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
