@@ -15,6 +15,7 @@ class Source extends Model
     {
         return [
             'is_active' => 'boolean',
+            'allow_email' => 'boolean',
             'last_fetched_at' => 'immutable_datetime',
         ];
     }

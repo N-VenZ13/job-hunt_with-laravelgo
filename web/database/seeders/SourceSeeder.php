@@ -16,6 +16,13 @@ class SourceSeeder extends Seeder
      *
      * Upsert keeps this safe to run again, and leaves is_active and
      * last_fetched_at alone so an admin's changes survive a re-seed.
+     *
+     * `allow_email` says whether listings may go out in alert emails. Remotive
+     * is off: its API page invites reuse, but remotive.com/terms-of-use
+     * forbids automated access and forwarding by email, so written permission
+     * is needed first. The Greenhouse and Workable public APIs state no reuse
+     * terms; emails carry only title, company, location and a link, never
+     * the description, which keeps the original posting the place to read it.
      */
     public function run(): void
     {
@@ -29,6 +36,7 @@ class SourceSeeder extends Seeder
                 'adapter' => 'remotive',
                 'board' => null,
                 'base_url' => 'https://remotive.com',
+                'allow_email' => false,
             ],
             [
                 'key' => 'greenhouse-straitsx',
@@ -37,6 +45,7 @@ class SourceSeeder extends Seeder
                 'adapter' => 'greenhouse',
                 'board' => 'straitsx',
                 'base_url' => 'https://job-boards.eu.greenhouse.io/straitsx',
+                'allow_email' => true,
             ],
             [
                 'key' => 'greenhouse-xendit',
@@ -45,6 +54,7 @@ class SourceSeeder extends Seeder
                 'adapter' => 'greenhouse',
                 'board' => 'xendit',
                 'base_url' => 'https://job-boards.greenhouse.io/xendit',
+                'allow_email' => true,
             ],
             [
                 'key' => 'workable-ajaib',
@@ -53,6 +63,7 @@ class SourceSeeder extends Seeder
                 'adapter' => 'workable',
                 'board' => 'ajaib',
                 'base_url' => 'https://apply.workable.com/ajaib',
+                'allow_email' => true,
             ],
             [
                 // A staffing agency: lists roles at its clients, many outside IT.
@@ -62,6 +73,7 @@ class SourceSeeder extends Seeder
                 'adapter' => 'workable',
                 'board' => 'techconnect',
                 'base_url' => 'https://apply.workable.com/techconnect',
+                'allow_email' => true,
             ],
             [
                 'key' => 'workable-amartha',
@@ -70,13 +82,14 @@ class SourceSeeder extends Seeder
                 'adapter' => 'workable',
                 'board' => 'amartha',
                 'base_url' => 'https://apply.workable.com/amartha',
+                'allow_email' => true,
             ],
         ];
 
         DB::table('sources')->upsert(
             array_map(fn (array $s) => $s + ['created_at' => $now, 'updated_at' => $now], $sources),
             uniqueBy: ['key'],
-            update: ['name', 'type', 'adapter', 'board', 'base_url', 'updated_at'],
+            update: ['name', 'type', 'adapter', 'board', 'base_url', 'allow_email', 'updated_at'],
         );
     }
 }
