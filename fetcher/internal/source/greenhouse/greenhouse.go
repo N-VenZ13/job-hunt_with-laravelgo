@@ -6,13 +6,11 @@ package greenhouse
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"html"
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -27,10 +25,6 @@ const (
 	maxBodyBytes = 20 << 20 // 20 MiB
 )
 
-// Board tokens are the slug in a careers URL, e.g. "straitsx". Checking the
-// shape keeps a bad value in the database from building a strange URL.
-var boardPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-
 type Adapter struct {
 	client    *http.Client
 	baseURL   string
@@ -43,11 +37,8 @@ var _ source.Source = (*Adapter)(nil)
 // New takes the HTTP client and base URL as parameters so tests can point
 // the adapter at an httptest server instead of the real API.
 func New(client *http.Client, baseURL, userAgent, board string) (*Adapter, error) {
-	if board == "" {
-		return nil, errors.New("greenhouse: board is required")
-	}
-	if !boardPattern.MatchString(board) {
-		return nil, fmt.Errorf("greenhouse: invalid board %q", board)
+	if err := source.ValidateBoard(board); err != nil {
+		return nil, fmt.Errorf("greenhouse: %w", err)
 	}
 	return &Adapter{
 		client:    client,
