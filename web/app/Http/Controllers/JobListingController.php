@@ -22,7 +22,7 @@ class JobListingController extends Controller
             ->location($filters['location'] ?? null)
             ->remoteType($filters['remote'] ?? null)
             ->level($filters['level'] ?? null)
-            ->with('sources') // one extra query for the whole page instead of one per row
+            ->with(['sources', 'tags']) // one extra query each for the whole page instead of one per row
             // Only the visitor's own tracker row, also in one query for the page.
             ->when($request->user(), fn ($query, $user) => $query->with([
                 'applications' => fn ($q) => $q->whereBelongsTo($user),
@@ -41,7 +41,7 @@ class JobListingController extends Controller
     {
         // Closed listings stay reachable (old links, tracked jobs); the page
         // says they are closed instead of returning 404.
-        $job->load('sources');
+        $job->load(['sources', 'tags']);
 
         return view('jobs.show', [
             'job' => $job,

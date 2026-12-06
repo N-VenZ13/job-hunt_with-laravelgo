@@ -155,6 +155,12 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 			return SaveResult{}, fmt.Errorf("upsert listing source (external id %s): %w", j.ExternalID, err)
 		}
 
+		// A listing merged from several sources gets the tags of whichever
+		// source saved it last; their texts rarely differ much.
+		if _, err := tx.Exec(ctx, replaceListingTags, listingID, j.Tags); err != nil {
+			return SaveResult{}, fmt.Errorf("replace tags (external id %s): %w", j.ExternalID, err)
+		}
+
 		if inserted {
 			res.Created++
 		} else {

@@ -25,6 +25,7 @@
         </p>
 
         <div class="mt-3">@include('jobs.partials.badges')</div>
+        @include('jobs.partials.tags')
 
         <p class="mt-3 text-sm text-slate-500">
             Dipublikasikan {{ $job->published_at->timezone(config('app.display_timezone'))->translatedFormat('j F Y, H:i T') }}
