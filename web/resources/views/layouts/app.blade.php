@@ -15,6 +15,7 @@
             </div>
             <nav class="flex shrink-0 items-center gap-4 text-sm">
                 @auth
+                    <a href="{{ route('applications.index') }}" class="text-sky-700 hover:underline">Lamaran saya</a>
                     <a href="{{ route('alerts.index') }}" class="text-sky-700 hover:underline">Alert saya</a>
                     <span class="text-slate-600">{{ auth()->user()->name }}</span>
                     {{-- Logout is a POST with a CSRF token, so another site cannot log users out with a link. --}}

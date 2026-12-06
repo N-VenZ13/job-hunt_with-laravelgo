@@ -40,6 +40,10 @@
         </div>
     </form>
 
+    @if (session('status'))
+        <p class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
+    @endif
+
     @if ($errors->any())
         <p class="mt-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Beberapa filter di tautan tidak valid, jadi semua lowongan ditampilkan.
@@ -84,6 +88,22 @@
                         @foreach ($job->distinctSources() as $source)
                             <div class="mt-1">via <a href="{{ $source->pivot->url }}" target="_blank" rel="noopener" class="text-sky-700 hover:underline">{{ $source->name }}</a></div>
                         @endforeach
+                        {{-- Guarded by @auth: for guests the relation is not loaded and would run one query per row. --}}
+                        @auth
+                            <div class="mt-2">
+                                @if ($tracked = $job->applications->first())
+                                    <a href="{{ route('applications.index') }}" title="Di tracker Anda">
+                                        @include('applications.partials.status-badge', ['status' => $tracked->status])
+                                    </a>
+                                @else
+                                    <form method="POST" action="{{ route('applications.store') }}">
+                                        @csrf
+                                        <input type="hidden" name="job_listing_id" value="{{ $job->id }}">
+                                        <button type="submit" class="text-sky-700 hover:underline">+ Simpan</button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endauth
                     </div>
                 </li>
             @endforeach

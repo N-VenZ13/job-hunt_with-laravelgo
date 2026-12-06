@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
@@ -64,6 +65,17 @@ class JobListing extends Model
         return $this->belongsToMany(Source::class, 'job_listing_sources')
             ->withPivot('external_id', 'url')
             ->orderBy('job_listing_sources.first_seen_at');
+    }
+
+    /**
+     * Tracker rows of all users. Pages load only the current user's row,
+     * e.g. with(['applications' => fn ($q) => $q->whereBelongsTo($user)]).
+     *
+     * @return HasMany<JobApplication, $this>
+     */
+    public function applications(): HasMany
+    {
+        return $this->hasMany(JobApplication::class);
     }
 
     /**
