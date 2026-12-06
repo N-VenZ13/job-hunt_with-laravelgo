@@ -5,8 +5,6 @@ import "regexp"
 // Company boards (Greenhouse, Lever) list every department, so adapters for
 // them keep only IT roles. Departments are named differently by every
 // company, which is why the title is used instead.
-//
-// Known weak spot: "engineer" also matches roles like "Sales Engineer".
 var itRolePattern = regexp.MustCompile(`(?i)\b(` +
 	`engineers?|engineering|developers?|programmers?|software|` +
 	`back-?end|front-?end|full[- ]?stack|mobile|android|ios|` +
@@ -15,8 +13,20 @@ var itRolePattern = regexp.MustCompile(`(?i)\b(` +
 	`architects?|infrastructure|cloud` +
 	`)\b`)
 
+// Roles that mention a tech word but are not IT jobs: "Product Manager -
+// Developer Experience", "Sales Engineer", "Equipment Technician, Operations
+// Engineering". These words win over the list above.
+//
+// Trade-off: a real IT role that names a non-IT team, such as "Data
+// Engineer, Marketing Analytics", is dropped too.
+var nonITRolePattern = regexp.MustCompile(`(?i)\b(` +
+	`product (managers?|owners?|directors?|leads?)|` +
+	`sales|account (managers?|executives?)|business development|` +
+	`recruit(ers?|ment|ing)|marketing|customer success|technicians?` +
+	`)\b`)
+
 // LooksLikeITRole reports whether a job title is a software, data, QA or
 // infrastructure role.
 func LooksLikeITRole(title string) bool {
-	return itRolePattern.MatchString(title)
+	return itRolePattern.MatchString(title) && !nonITRolePattern.MatchString(title)
 }

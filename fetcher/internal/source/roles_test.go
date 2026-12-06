@@ -34,6 +34,22 @@ func TestLooksLikeITRole(t *testing.T) {
 		{"Biostatistician", false}, // "ios" inside a word
 		{"Data Entry Clerk", false},
 		{"Quality Control Supervisor", false},
+
+		// A tech word in a non-IT role (real titles from Xendit and Ninja Van).
+		{"Product Manager - Developer Experience", false},
+		{"Equipment Technician, Operations Engineering", false},
+		{"Sales Engineer", false},
+		{"Technical Account Manager", false},
+		{"Business Development Manager, Cloud", false},
+		{"Technical Recruiter - Engineering", false},
+		{"Marketing Engineer", false},
+		{"Customer Success Engineer", false},
+		{"Senior Product Owner, Mobile", false},
+
+		// Exclusion words are whole words too, and only exclude IT matches.
+		{"Engineering Manager, Payments", true},
+		{"Developer Advocate", true},
+		{"Data Engineer, Marketing Analytics", false}, // honest trade-off: excluded
 	}
 
 	for _, tt := range tests {
