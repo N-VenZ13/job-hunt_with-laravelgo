@@ -51,6 +51,9 @@ flowchart LR
 | Lowongan disimpan berurutan menurut `dedup_hash` | Transaksi paralel selalu mengunci baris dengan urutan yang sama, sehingga terhindar dari deadlock |
 | Satu adapter per jenis ATS, perusahaan diatur lewat kolom `adapter` + `board` | Menambah perusahaan cukup satu baris data; hanya jenis sumber baru yang butuh kode |
 | Autentikasi dengan Laravel Fortify, tampilan Blade sendiri | Logika login, reset password, dan rate limit memakai package resmi yang masih dirawat; tampilan tetap di tangan kita. Breeze tidak dipakai karena sudah tidak dikembangkan sejak Laravel 12 |
+| Email alert: satu email ringkasan per pengguna per hari, dikirim lewat queue | Perintah terjadwal hanya menitipkan satu job per pengguna ke queue; worker yang mengirim. Email yang gagal dicoba ulang sendiri tanpa menghambat pengguna lain, dan pengguna dengan 10 alert tetap menerima satu email, bukan sepuluh |
+| Lowongan yang sudah dikirim dicatat di `job_alert_deliveries` (unik per alert + lowongan) | Job di queue bisa berjalan dua kali; catatan ini membuat pengiriman idempoten. Pencatatan dan pengiriman ada dalam satu transaksi, jadi kalau pengiriman gagal, retry mengirim lowongan yang sama |
+| Izin email per sumber lewat kolom `sources.allow_email`, bawaannya mati | Sumber baru tidak ikut email sebelum ketentuannya dicek. Lupa mengatur seeder berarti tidak ada email, bukan email yang melanggar ketentuan sumber |
 | Deskripsi dari halaman karier perusahaan hanya ditampilkan sebagai ringkasan | Teks itu milik perusahaan dan tidak disertai izin pemakaian ulang; pembaca diarahkan ke halaman aslinya. Sumber yang mengizinkan (Remotive) ditampilkan penuh |
 
 ## Struktur folder
@@ -100,10 +103,34 @@ Halaman yang tersedia:
 - `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
 
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
+- `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level; minimal satu, maksimal 10 per pengguna). Bisa dibuat dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
+- `/applications` — **Lamaran saya**: tracker lowongan yang disimpan, dengan status (disimpan, dilamar, interview, tawaran, ditolak) dan catatan pribadi. Lowongan disimpan dari halaman daftar atau halaman detail.
+- Setelah mendaftar, pengguna menerima tautan verifikasi email. Website bisa dipakai tanpa verifikasi, tetapi email alert hanya dikirim ke alamat yang sudah diverifikasi, supaya tidak ada yang menerima email tanpa pernah mendaftar.
 
 Di lingkungan lokal `MAIL_MAILER=log`, jadi email (misalnya tautan reset password) tidak benar-benar dikirim, melainkan ditulis ke `storage/logs/laravel.log`.
 
 Waktu disimpan dalam UTC dan ditampilkan dalam WIB (`display_timezone` di `config/app.php`).
+
+#### Email alert harian
+
+Setiap pukul 07.00 WIB, scheduler menjalankan `alerts:send-daily`. Perintah ini memasukkan satu job per pengguna (email terverifikasi, punya alert aktif) ke queue database. Worker lalu mengirim satu email berisi lowongan baru untuk setiap alert: lowongan terbuka yang pertama kali terlihat dalam 7 hari terakhir dan belum pernah dikirim untuk alert itu, maksimal 10 per alert ditambah tautan ke sisanya. Pengguna tanpa lowongan baru tidak menerima email.
+
+Agar email benar-benar terkirim, dua proses ini perlu berjalan (`composer run dev` sudah menjalankan `queue:listen`):
+
+```bash
+php artisan schedule:work   # di server cukup cron tiap menit: php artisan schedule:run
+php artisan queue:work
+```
+
+Untuk mencoba tanpa menunggu pukul 07.00:
+
+```bash
+php artisan alerts:send-daily
+php artisan queue:work --stop-when-empty
+# email muncul di storage/logs/laravel.log (MAIL_MAILER=log)
+```
+
+Tautan di email dibuat dari `APP_URL`, jadi sesuaikan nilainya dengan alamat website (misalnya `http://localhost:8000`).
 
 #### Test
 
@@ -165,13 +192,17 @@ Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publ
 
 | Sumber | Akses | Frekuensi | Ketentuan yang diikuti |
 |---|---|---|---|
-| [Remotive](https://remotive.com) | API publik `remotive.com/api/remote-jobs` | Maks. 4× sehari (interval 6 jam) | Menautkan ke URL Remotive dan menyebut Remotive sebagai sumber; lowongan tidak ditampilkan di balik pendaftaran/email; data API tertunda 24 jam |
+| [Remotive](https://remotive.com) | API publik `remotive.com/api/remote-jobs` | Maks. 4× sehari (interval 6 jam) | Menautkan ke URL Remotive dan menyebut Remotive sebagai sumber; lowongan tidak ditampilkan di balik pendaftaran/email; data API tertunda 24 jam; **tidak diikutkan di email alert** (lihat catatan di bawah) |
 | Halaman karier perusahaan di [Greenhouse](https://docs.greenhouse.io/job-board.html) | Job Board API publik `boards-api.greenhouse.io/v1/boards/{board}/jobs` | Maks. 4× sehari per perusahaan | Dokumentasi tidak mencantumkan batas angka ("may be rate limited") maupun ketentuan pemakaian untuk endpoint baca; frekuensi sengaja dibuat rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
 | Halaman karier perusahaan di [Workable](https://help.workable.com/hc/en-us/articles/115012771647) | Endpoint publik yang didokumentasikan `www.workable.com/api/accounts/{akun}` (dialihkan ke `apply.workable.com/api/v1/widget/accounts/{akun}`) | Maks. 4× sehari per perusahaan | Dokumentasi menyebutnya untuk membuat halaman karier; tidak ada batas angka, dan ketentuan Workable tidak mengatur pihak ketiga; frekuensi rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
 
 Hanya kategori terkait IT yang diambil dari Remotive. Dari halaman karier perusahaan, yang diambil hanya posisi IT berdasarkan judulnya (developer, engineer, data, QA, DevOps/SRE, dan sejenisnya), karena satu board berisi semua divisi.
 
 Satu adapter Greenhouse atau Workable melayani banyak perusahaan. Kolom `adapter` di tabel `sources` menentukan kode mana yang membaca sumber itu, dan kolom `board` menentukan perusahaannya. Menambah perusahaan yang memakai Greenhouse atau Workable cukup dengan menambah baris di `SourceSeeder` (atau tabel `sources`), tanpa mengubah kode Go. Cek dulu board-nya dengan request nyata ke endpoint di atas.
+
+**Catatan Remotive.** Halaman API Remotive mengundang pemakaian data, tetapi [Terms of Use](https://remotive.com/terms-of-use) situsnya melarang akses otomatis dan meneruskan konten lewat email. Karena itu lowongan yang hanya berasal dari Remotive tidak pernah dikirim lewat email alert (`allow_email = false`), dan **izin tertulis dari Remotive perlu diminta sebelum website ini dipublikasikan**.
+
+Email alert hanya berisi judul, perusahaan, lokasi, dan tautan ke halaman lowongan, tanpa deskripsi.
 
 Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techconnect.id, dan Amartha (Workable). Techconnect.id adalah agensi penyalur tenaga kerja, jadi lowongannya untuk perusahaan klien.
 
@@ -182,6 +213,8 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Perusahaan sering membuka posisi yang sama di beberapa kantor sebagai posting terpisah. Posting-posting itu digabung menjadi satu lowongan, tetapi lokasi yang tersimpan hanya dari posting yang pertama tersimpan.
 - Workable hanya memberi tanggal publikasi tanpa jam, sehingga jam yang tampil (07.00 WIB, yaitu tengah malam UTC) tidak bermakna. Workable juga hanya memberi tanda "boleh remote"; lowongan tanpa tanda itu bisa on-site atau hybrid, jadi tipe kerjanya ditampilkan sebagai tidak diketahui.
 - Banyak akun Workable perusahaan Indonesia yang dicek mengembalikan nol lowongan lewat endpoint publik, walaupun akunnya ada. Penyebabnya belum diketahui.
+- Email alert dikirim *at-least-once*: dalam kasus yang sangat jarang (email sudah terkirim tetapi transaksi database gagal di-commit), retry bisa mengirim email yang sama dua kali. Kebalikannya, email yang hilang, dianggap lebih buruk.
+- Tamu yang menekan "Masuk" di halaman detail lowongan kembali ke beranda setelah login, bukan ke lowongan tadi.
 - Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
 ## Roadmap

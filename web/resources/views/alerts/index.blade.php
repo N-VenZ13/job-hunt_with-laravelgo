@@ -13,8 +13,20 @@
         Pencarian yang Anda simpan. Maksimal {{ \App\Models\JobAlert::MAX_PER_USER }} alert.
     </p>
 
-    @if (session('status'))
+    @if (session('status') && session('status') !== 'verification-link-sent')
         <p class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
+    @endif
+
+    @if (! auth()->user()->hasVerifiedEmail())
+        <div class="mt-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p>
+                Email <strong>{{ auth()->user()->email }}</strong> belum diverifikasi.
+                Alert tetap tersimpan, tetapi email harian baru dikirim setelah Anda mengklik tautan verifikasi di email kami.
+            </p>
+            @include('auth.partials.verification-resend')
+        </div>
+    @elseif (request()->boolean('verified'))
+        <p class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Email terverifikasi. Alert aktif akan dikirim setiap pagi pukul 07.00 WIB.</p>
     @endif
 
     @if ($alerts->isEmpty())

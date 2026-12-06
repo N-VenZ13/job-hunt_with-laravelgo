@@ -23,6 +23,7 @@ class SourceFactory extends Factory
             'board' => $slug,
             'base_url' => fake()->url(),
             'is_active' => true,
+            'allow_email' => true,
         ];
     }
 }
