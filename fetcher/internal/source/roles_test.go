@@ -1,0 +1,46 @@
+package source
+
+import "testing"
+
+func TestLooksLikeITRole(t *testing.T) {
+	tests := []struct {
+		title string
+		want  bool
+	}{
+		// Titles seen on real Greenhouse boards.
+		{"Backend Engineer, Card Issuing", true},
+		{"Software Engineer Intern - Card Issuing Team", true},
+		{"Senior Site Reliability Engineer", true},
+		{"Engineering Manager, Unified API", true},
+		{"Salesforce Engineer", true},
+		{"Sales Intern", false},
+		{"KYB Specialist", false},
+		{"StraitsX Talent Community", false},
+		{"Senior Product Manager - Cards", false},
+		{"UX Researcher", false},
+
+		// Other spellings.
+		{"Junior Laravel Developer", true},
+		{"Full-Stack Developer", true},
+		{"Fullstack Engineer", true},
+		{"iOS Engineer", true},
+		{"QA Automation", true},
+		{"Data Scientist Intern - KYC", true},
+		{"Data Analyst", true},
+		{"Machine Learning Researcher", true},
+		{"Cloud Architect", true},
+
+		// Words that only contain a keyword must not match.
+		{"Biostatistician", false}, // "ios" inside a word
+		{"Data Entry Clerk", false},
+		{"Quality Control Supervisor", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.title, func(t *testing.T) {
+			if got := LooksLikeITRole(tt.title); got != tt.want {
+				t.Errorf("LooksLikeITRole(%q) = %v, want %v", tt.title, got, tt.want)
+			}
+		})
+	}
+}
