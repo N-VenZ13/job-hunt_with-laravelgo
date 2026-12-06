@@ -50,6 +50,7 @@ flowchart LR
 | Paralel dengan `sync.WaitGroup`, bukan `errgroup` | Kegagalan satu sumber tidak boleh membatalkan sumber lain, jadi pembatalan otomatis `errgroup` tidak dibutuhkan; cukup standard library |
 | Lowongan disimpan berurutan menurut `dedup_hash` | Transaksi paralel selalu mengunci baris dengan urutan yang sama, sehingga terhindar dari deadlock |
 | Satu adapter per jenis ATS, perusahaan diatur lewat kolom `adapter` + `board` | Menambah perusahaan cukup satu baris data; hanya jenis sumber baru yang butuh kode |
+| Autentikasi dengan Laravel Fortify, tampilan Blade sendiri | Logika login, reset password, dan rate limit memakai package resmi yang masih dirawat; tampilan tetap di tangan kita. Breeze tidak dipakai karena sudah tidak dikembangkan sejak Laravel 12 |
 | Deskripsi dari halaman karier perusahaan hanya ditampilkan sebagai ringkasan | Teks itu milik perusahaan dan tidak disertai izin pemakaian ulang; pembaca diarahkan ke halaman aslinya. Sumber yang mengizinkan (Remotive) ditampilkan penuh |
 
 ## Struktur folder
@@ -97,6 +98,10 @@ Halaman yang tersedia:
 
 - `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci (judul atau perusahaan, tidak membedakan huruf besar/kecil), filter lokasi, tipe kerja (remote/hybrid/on-site), dan level. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
 - `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
+
+- `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
+
+Di lingkungan lokal `MAIL_MAILER=log`, jadi email (misalnya tautan reset password) tidak benar-benar dikirim, melainkan ditulis ke `storage/logs/laravel.log`.
 
 Waktu disimpan dalam UTC dan ditampilkan dalam WIB (`display_timezone` di `config/app.php`).
 
