@@ -2,38 +2,40 @@
 
 > Semua lowongan developer junior, satu tempat, tanpa buka 10 website.
 
-Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Pengguna juga bisa menyimpan preferensi dan menerima notifikasi email saat ada lowongan yang cocok.
+Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
 
-> **Status:** dalam pengembangan (Tahap 1: MVP).
+> **Status:** Tahap 1 (MVP) selesai. Berikutnya Tahap 2: akun pengguna, preferensi, tracker lamaran, dan notifikasi email.
 
 ## Arsitektur
 
-Project ini terdiri dari dua aplikasi yang berbagi satu database PostgreSQL:
+Project ini terdiri dari dua aplikasi yang berbagi satu database PostgreSQL. Garis putus-putus adalah bagian yang direncanakan.
 
 ```mermaid
 flowchart LR
+    subgraph Sumber["Sumber terbuka"]
+        A1[Remotive API]
+        A2[Halaman karier perusahaan<br/>Greenhouse, Workable]
+        A3[Lever, input manual]
+    end
     subgraph Go["fetcher (Go)"]
-        S[Scheduler] --> F[Fetcher paralel]
+        S[Scheduler] --> F[Fetcher paralel<br/>satu goroutine per sumber]
         F --> N[Normalizer]
         N --> D[Deduplikasi]
     end
-    subgraph Sumber["Sumber terbuka"]
-        A1[API / RSS publik]
-        A2[Greenhouse / Lever]
-        A3[Input manual]
-    end
-    Sumber --> F
+    A1 --> F
+    A2 --> F
+    A3 -.-> F
     D --> DB[(PostgreSQL)]
-    DB --> W
     subgraph Laravel["web (Laravel)"]
         W[Website: cari & filter]
-        M[Matcher + queue] --> E[Email notifikasi]
+        M[Matcher + queue] -.-> E[Email notifikasi]
     end
-    DB --> M
+    DB --> W
+    DB -.-> M
 ```
 
-- **fetcher (Go)** berjalan di belakang layar: mengambil data dari banyak sumber secara bersamaan (goroutine), menormalisasi, menghapus duplikat, lalu menyimpan ke database.
-- **web (Laravel)** adalah website untuk pengguna: pencarian, filter, akun, preferensi, tracker lamaran, dan notifikasi email.
+- **fetcher (Go)** berjalan di belakang layar: mengambil data dari banyak sumber secara bersamaan (goroutine), menormalisasi, menghapus duplikat, lalu menyimpan ke database. Setiap sumber adalah *adapter* terpisah dengan jadwalnya sendiri.
+- **web (Laravel)** adalah website untuk pengguna: pencarian dan filter lowongan. Akun, preferensi, tracker lamaran, dan notifikasi email masuk Tahap 2.
 
 ## Keputusan desain
 
@@ -47,14 +49,23 @@ flowchart LR
 | Waktu disimpan dalam UTC | Ditampilkan dalam Asia/Jakarta di sisi website |
 | Paralel dengan `sync.WaitGroup`, bukan `errgroup` | Kegagalan satu sumber tidak boleh membatalkan sumber lain, jadi pembatalan otomatis `errgroup` tidak dibutuhkan; cukup standard library |
 | Lowongan disimpan berurutan menurut `dedup_hash` | Transaksi paralel selalu mengunci baris dengan urutan yang sama, sehingga terhindar dari deadlock |
+| Satu adapter per jenis ATS, perusahaan diatur lewat kolom `adapter` + `board` | Menambah perusahaan cukup satu baris data; hanya jenis sumber baru yang butuh kode |
+| Deskripsi dari halaman karier perusahaan hanya ditampilkan sebagai ringkasan | Teks itu milik perusahaan dan tidak disertai izin pemakaian ulang; pembaca diarahkan ke halaman aslinya. Sumber yang mengizinkan (Remotive) ditampilkan penuh |
 
 ## Struktur folder
 
 ```
 .
-├── web/        # Aplikasi Laravel (website, auth, matcher, email)
-├── fetcher/    # Worker Go (scheduler, fetcher, normalizer, dedup)
-└── docs/       # Catatan desain
+├── web/                      # Aplikasi Laravel: website, migration, seeder
+│   ├── app/Models/           # JobListing, Source
+│   └── database/migrations/  # Satu-satunya pemilik skema database
+└── fetcher/                  # Worker Go
+    ├── cmd/fetcher/          # Program utama: scheduler, flag -once
+    └── internal/
+        ├── source/           # Interface adapter + adapter per sumber (remotive, greenhouse, workable)
+        ├── normalize/        # HTML ke teks, gaji, level, lokasi, dedup hash
+        ├── runner/           # Fetch paralel, jadwal per sumber
+        └── store/            # Upsert ke PostgreSQL, penutupan lowongan basi, fetch_logs
 ```
 
 ## Menjalankan secara lokal
@@ -85,7 +96,7 @@ Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNA
 Halaman yang tersedia:
 
 - `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci (judul atau perusahaan, tidak membedakan huruf besar/kecil), filter lokasi, tipe kerja (remote/hybrid/on-site), dan level. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
-- `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
+- `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
 
 Waktu disimpan dalam UTC dan ditampilkan dalam WIB (`display_timezone` di `config/app.php`).
 
@@ -170,6 +181,9 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 
 ## Roadmap
 
-- [ ] **Tahap 1:** adapter sumber + scheduler, normalisasi + deduplikasi, halaman daftar lowongan dengan pencarian dan filter
+- [x] **Tahap 1:** adapter sumber + scheduler, normalisasi + deduplikasi, halaman daftar lowongan dengan pencarian dan filter
+  - 3 jenis adapter (Remotive, Greenhouse, Workable) untuk 6 sumber, diambil paralel dengan jadwal per sumber
+  - Lowongan yang hilang dari sumbernya ditutup otomatis, dan dibuka lagi kalau muncul kembali
+- [ ] **Berikutnya (opsional):** adapter Lever, input manual dari admin, docker-compose untuk menjalankan semuanya dengan satu perintah
 - [ ] **Tahap 2:** akun pengguna, preferensi, bookmark + tracker lamaran, email notifikasi harian
 - [ ] **Tahap 3:** auto-tagging stack, halaman statistik, health dashboard sumber, benchmark fetch paralel vs berurutan

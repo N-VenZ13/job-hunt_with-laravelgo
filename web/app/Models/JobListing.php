@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
 
 /**
  * Rows are written by the Go fetcher; the website only reads them.
@@ -34,6 +35,8 @@ class JobListing extends Model
         'hybrid' => 'Hybrid',
         'onsite' => 'On-site',
     ];
+
+    public const DESCRIPTION_EXCERPT_LENGTH = 600;
 
     private const SALARY_PERIODS = [
         'hour' => 'jam',
@@ -61,6 +64,25 @@ class JobListing extends Model
         return $this->belongsToMany(Source::class, 'job_listing_sources')
             ->withPivot('external_id', 'url')
             ->orderBy('job_listing_sources.first_seen_at');
+    }
+
+    /**
+     * Company careers pages (sources of type "ats": Greenhouse, Workable)
+     * publish the employer's own text without reuse terms, so only an excerpt
+     * is shown and the reader is sent to the original. Sources that allow
+     * republishing, such as Remotive, are shown in full. The full text stays
+     * in the database for search.
+     */
+    public function showsFullDescription(): bool
+    {
+        return $this->sources->contains(fn (Source $source) => $source->type !== 'ats');
+    }
+
+    protected function descriptionExcerpt(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->description === null
+            ? null
+            : Str::limit($this->description, self::DESCRIPTION_EXCERPT_LENGTH, '…', preserveWords: true));
     }
 
     /**

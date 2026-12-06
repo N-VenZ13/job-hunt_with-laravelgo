@@ -39,7 +39,18 @@
         @if ($job->description)
             <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Deskripsi</h2>
             {{-- Plain text from the fetcher, escaped by {{ }}; line breaks kept with pre-line. --}}
-            <div class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ $job->description }}</div>
+            @if ($job->showsFullDescription())
+                <div class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ $job->description }}</div>
+            @else
+                <div class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ $job->description_excerpt }}</div>
+                @if ($source = $job->distinctSources()->first())
+                    <p class="mt-3 text-sm">
+                        <a href="{{ $source->pivot->url }}" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:underline">
+                            Baca deskripsi lengkap di halaman {{ $source->name }} &nearr;
+                        </a>
+                    </p>
+                @endif
+            @endif
         @endif
 
         <p class="mt-8 border-t border-slate-100 pt-4 text-xs text-slate-500">

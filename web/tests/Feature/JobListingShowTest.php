@@ -33,6 +33,36 @@ class JobListingShowTest extends TestCase
             ->assertSee('href="'.e($url).'"', false);
     }
 
+    public function test_a_company_careers_page_description_is_shortened_with_a_link(): void
+    {
+        $source = Source::factory()->create(['name' => 'Ajaib', 'type' => 'ats']);
+        // Longer than the excerpt, so the last sentence falls outside it.
+        $intro = str_repeat('Build reliable payment services. ', 25);
+        $this->assertGreaterThan(JobListing::DESCRIPTION_EXCERPT_LENGTH, strlen($intro));
+        $job = JobListing::factory()->fromSource($source)->create([
+            'description' => $intro."\n\nThe secret last sentence that should stay on the company page.",
+        ]);
+        $url = $job->sources->first()->pivot->url;
+
+        $this->get(route('jobs.show', $job))
+            ->assertOk()
+            ->assertSee('Build reliable payment services.')
+            ->assertDontSee('The secret last sentence')
+            ->assertSee('Baca deskripsi lengkap di halaman Ajaib')
+            ->assertSee('href="'.e($url).'"', false);
+    }
+
+    public function test_a_source_that_allows_republishing_shows_the_full_description(): void
+    {
+        $source = Source::factory()->create(['name' => 'Remotive', 'type' => 'api', 'adapter' => 'remotive', 'board' => null]);
+        $long = str_repeat('Build reliable payment services. ', 30).'Final line.';
+        $job = JobListing::factory()->fromSource($source)->create(['description' => $long]);
+
+        $this->get(route('jobs.show', $job))
+            ->assertSee('Final line.')
+            ->assertDontSee('Baca deskripsi lengkap');
+    }
+
     public function test_description_is_escaped(): void
     {
         $job = JobListing::factory()->create(['description' => '<script>alert(1)</script>']);
