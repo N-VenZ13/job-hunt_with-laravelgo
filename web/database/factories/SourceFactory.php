@@ -13,11 +13,14 @@ class SourceFactory extends Factory
     public function definition(): array
     {
         $name = fake()->unique()->company();
+        $slug = str($name)->slug()->toString();
 
         return [
-            'key' => str($name)->slug()->toString(),
+            'key' => 'greenhouse-'.$slug,
             'name' => $name,
-            'type' => 'api',
+            'type' => 'ats',
+            'adapter' => 'greenhouse',
+            'board' => $slug,
             'base_url' => fake()->url(),
             'is_active' => true,
         ];
