@@ -165,7 +165,9 @@ Cara kerja satu putaran:
 1. Ambil sumber yang aktif di tabel `sources` dan punya adapter di Go.
 2. Lewati sumber yang belum waktunya. Jarak minimum (`MinInterval`) ditentukan oleh tiap adapter sesuai ketentuan sumbernya, dan dihitung dari **percobaan terakhir** di `fetch_logs`, termasuk yang gagal, supaya sumber yang sedang error tidak diminta ulang terlalu sering.
 3. Ambil semua sumber yang sudah waktunya **secara paralel** (satu goroutine per sumber). Satu sumber yang gagal, timeout, atau bahkan panic tidak menghentikan sumber lain.
-4. Normalisasi, lalu simpan dalam satu transaksi per sumber, dan catat hasilnya ke `fetch_logs`.
+4. Normalisasi (termasuk deteksi teknologi, lihat di bawah), lalu simpan dalam satu transaksi per sumber, dan catat hasilnya ke `fetch_logs`.
+
+**Auto-tagging.** Normalizer mendeteksi teknologi yang disebut di judul dan deskripsi (sekitar 45 tag: bahasa, framework, database, cloud, tool) dengan kamus di `internal/normalize/tags.go`. Saat start, fetcher menyelaraskan tabel `tags` dengan kamus itu, dan setiap kali lowongan disimpan, tag-nya diganti dengan hasil deteksi terbaru. Nama yang juga kata biasa ditangani khusus: "Go" hanya dihitung di konteks teknologi ("Golang", "(Go)", "Go, Python", "Go developer"), "Swift" dan "Rails" harus berhuruf kapital, dan "React Native" tidak ikut dihitung sebagai React. Lowongan yang menyebut lebih dari 15 teknologi dianggap menempelkan daftar (misalnya agensi perekrutan yang menyebut semua keahlian yang mereka layani), jadi hanya judulnya yang dipakai.
 
 Hasil kosong dari sumber dianggap gagal dan tidak disimpan, karena menyimpan daftar kosong akan menutup semua lowongan sumber itu. Akibatnya, sumber yang benar-benar tidak punya lowongan akan tercatat gagal.
 
@@ -216,6 +218,7 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Workable hanya memberi tanggal publikasi tanpa jam, sehingga jam yang tampil (07.00 WIB, yaitu tengah malam UTC) tidak bermakna. Workable juga hanya memberi tanda "boleh remote"; lowongan tanpa tanda itu bisa on-site atau hybrid, jadi tipe kerjanya ditampilkan sebagai tidak diketahui.
 - Banyak akun Workable perusahaan Indonesia yang dicek mengembalikan nol lowongan lewat endpoint publik, walaupun akunnya ada. Penyebabnya belum diketahui.
 - Email alert dikirim *at-least-once*: dalam kasus yang sangat jarang (email sudah terkirim tetapi transaksi database gagal di-commit), retry bisa mengirim email yang sama dua kali. Kebalikannya, email yang hilang, dianggap lebih buruk.
+- Auto-tagging berbasis pola teks: teknologi yang disebut sebagai "nilai plus" ikut terhitung, dan "Go" di kalimat biasa ("experience with Go and Python") bisa terlewat. Bahasa satu huruf (C, R) sengaja tidak dideteksi. Lowongan yang ditemukan di beberapa sumber memakai tag dari sumber yang terakhir menyimpannya.
 - Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
 ## Roadmap

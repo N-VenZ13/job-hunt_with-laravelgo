@@ -79,6 +79,7 @@
                             {{ $job->location ?? 'Lokasi tidak disebutkan' }}
                         </p>
                         <div class="mt-2">@include('jobs.partials.badges')</div>
+                        @include('jobs.partials.tags')
                     </div>
                     <div class="shrink-0 text-xs text-slate-500 sm:text-right">
                         <time datetime="{{ $job->published_at->toIso8601String() }}"

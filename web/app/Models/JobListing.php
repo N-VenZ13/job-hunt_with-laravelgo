@@ -68,6 +68,14 @@ class JobListing extends Model
     }
 
     /**
+     * @return BelongsToMany<Tag, $this>
+     */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class, 'job_listing_tags')->orderBy('tags.name');
+    }
+
+    /**
      * Tracker rows of all users. Pages load only the current user's row,
      * e.g. with(['applications' => fn ($q) => $q->whereBelongsTo($user)]).
      *

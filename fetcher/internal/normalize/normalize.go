@@ -28,6 +28,9 @@ type Job struct {
 	DedupHash   string
 	PostedAt    *time.Time
 
+	// job_listing_tags: slugs from the tag dictionary
+	Tags []string
+
 	// job_listing_sources
 	ExternalID string
 	URL        string
@@ -64,6 +67,7 @@ func Normalize(r source.RawJob) (Job, error) {
 	j.Salary, _ = ParseSalary(r.Salary)
 	j.Description = HTMLToText(r.DescriptionHTML)
 	j.DedupHash = DedupHash(j.Title, j.Company)
+	j.Tags = DetectTags(j.Title, j.Description)
 
 	if r.PostedAt != nil {
 		t := r.PostedAt.UTC()

@@ -16,6 +16,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/config"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/normalize"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/runner"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/greenhouse"
@@ -63,13 +64,20 @@ func run(logger *slog.Logger, once bool) error {
 	}
 	defer pool.Close()
 
+	st := store.New(pool)
+	// Listings link to tags by slug, so the table must know every slug in
+	// the dictionary before the first save.
+	if err := st.SyncTags(connectCtx, normalize.Tags()); err != nil {
+		return err
+	}
+
 	// One client shared by every adapter: it reuses connections, and the
 	// timeout guarantees a dead source cannot hang a run forever.
 	httpClient := &http.Client{Timeout: cfg.HTTPTimeout}
 
 	// Keys match sources.adapter. Adding a company that uses Greenhouse is a
 	// new row in the sources table; only a new kind of source needs code here.
-	r := runner.New(store.New(pool), logger, map[string]runner.Factory{
+	r := runner.New(st, logger, map[string]runner.Factory{
 		"remotive": func(string) (source.Source, error) {
 			return remotive.New(httpClient, remotive.DefaultBaseURL, userAgent), nil
 		},
