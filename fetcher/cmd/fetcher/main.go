@@ -18,6 +18,7 @@ import (
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/config"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/runner"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/greenhouse"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/remotive"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/store"
 )
@@ -70,6 +71,9 @@ func run(logger *slog.Logger, once bool) error {
 	r := runner.New(store.New(pool), logger, map[string]runner.Factory{
 		"remotive": func(string) (source.Source, error) {
 			return remotive.New(httpClient, remotive.DefaultBaseURL, userAgent), nil
+		},
+		"greenhouse": func(board string) (source.Source, error) {
+			return greenhouse.New(httpClient, greenhouse.DefaultBaseURL, userAgent, board)
 		},
 	})
 
