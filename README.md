@@ -47,7 +47,7 @@ flowchart LR
 | Setiap sumber data adalah *adapter* terpisah | Sumber baru bisa ditambah tanpa mengubah kode inti |
 | Input manual lewat tabel tersendiri yang dibaca fetcher | Semua lowongan melewati normalisasi dan deduplikasi yang sama |
 | PostgreSQL | Upsert (`ON CONFLICT`) dan full-text search bawaan |
-| Waktu disimpan dalam UTC | Ditampilkan dalam Asia/Jakarta di sisi website |
+| Waktu disimpan dalam UTC, termasuk zona waktu sesi koneksi PostgreSQL | Ditampilkan dalam Asia/Jakarta di sisi website. Laravel mengirim waktu tanpa offset, sehingga koneksinya dipaksa ke UTC (`'timezone' => 'UTC'` di `config/database.php`); tanpa itu, server PostgreSQL dengan zona lokal (misalnya Asia/Bangkok) menyimpan waktu bergeser beberapa jam |
 | Paralel dengan `sync.WaitGroup`, bukan `errgroup` | Kegagalan satu sumber tidak boleh membatalkan sumber lain, jadi pembatalan otomatis `errgroup` tidak dibutuhkan; cukup standard library |
 | Lowongan disimpan berurutan menurut `dedup_hash` | Transaksi paralel selalu mengunci baris dengan urutan yang sama, sehingga terhindar dari deadlock |
 | Satu adapter per jenis ATS, perusahaan diatur lewat kolom `adapter` + `board` | Menambah perusahaan cukup satu baris data; hanya jenis sumber baru yang butuh kode |

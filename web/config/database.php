@@ -97,6 +97,12 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Laravel sends dates without an offset ("2026-12-06 11:30:00"),
+            // meaning UTC (config/app.php). PostgreSQL reads such values in
+            // the session time zone, which defaults to the server's setting
+            // (e.g. Asia/Bangkok), and would store them hours off. Pinning
+            // the session to UTC makes both sides agree on every server.
+            'timezone' => 'UTC',
         ],
 
         'sqlsrv' => [
