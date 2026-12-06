@@ -14,6 +14,11 @@ func TestHTMLToText(t *testing.T) {
 		{"paragraphs become lines", "<p>One</p><p>Two</p>", "One\n\nTwo"},
 		{"line break", "Line one<br>Line two", "Line one\nLine two"},
 		{"list items get dashes", "<ul><li>Go</li><li>SQL</li></ul>", "- Go\n- SQL"},
+		// Real Remotive descriptions wrap list items in <p>.
+		{"paragraph inside list item", "<ul><li><p>Go</p></li><li><p>SQL</p></li></ul>", "- Go\n- SQL"},
+		{"two paragraphs in one item", "<ul><li><p>Go</p><p>Docker</p></li></ul>", "- Go Docker"},
+		{"paragraph before list", "<p>Intro</p><ul><li><p>Go</p></li></ul>", "Intro\n\n- Go"},
+		{"nested list", "<ul><li><p>Backend</p><ul><li>Go</li><li>SQL</li></ul></li></ul>", "- Backend\n- Go\n- SQL"},
 		{"entities decoded", "<p>R&amp;D &lt;team&gt; &nbsp;café</p>", "R&D <team> café"},
 		{"script and style dropped", "<p>Hi</p><script>alert('x')</script><style>p{}</style>", "Hi"},
 		{"source newlines are not breaks", "<p>Build\n   great\n things</p>", "Build great things"},
