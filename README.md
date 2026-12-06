@@ -150,12 +150,17 @@ Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publ
 | Sumber | Akses | Frekuensi | Ketentuan yang diikuti |
 |---|---|---|---|
 | [Remotive](https://remotive.com) | API publik `remotive.com/api/remote-jobs` | Maks. 4× sehari (interval 6 jam) | Menautkan ke URL Remotive dan menyebut Remotive sebagai sumber; lowongan tidak ditampilkan di balik pendaftaran/email; data API tertunda 24 jam |
+| Halaman karier perusahaan di [Greenhouse](https://docs.greenhouse.io/job-board.html) | Job Board API publik `boards-api.greenhouse.io/v1/boards/{board}/jobs` | Maks. 4× sehari per perusahaan | Dokumentasi tidak mencantumkan batas angka ("may be rate limited") maupun ketentuan pemakaian untuk endpoint baca; frekuensi sengaja dibuat rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
 
-Hanya kategori terkait IT yang diambil dari Remotive.
+Hanya kategori terkait IT yang diambil dari Remotive. Dari halaman karier perusahaan, yang diambil hanya posisi IT berdasarkan judulnya (developer, engineer, data, QA, DevOps/SRE, dan sejenisnya), karena satu board berisi semua divisi.
+
+Satu adapter Greenhouse melayani banyak perusahaan. Kolom `adapter` di tabel `sources` menentukan kode mana yang membaca sumber itu, dan kolom `board` menentukan perusahaannya. Menambah perusahaan yang memakai Greenhouse cukup dengan menambah baris di `SourceSeeder` (atau tabel `sources`), tanpa mengubah kode Go. Cek dulu board-nya dengan request nyata ke endpoint di atas.
 
 ## Batasan
 
 - Sumber terbuka didominasi lowongan remote/internasional, sehingga lowongan lokal (misalnya Palembang) masih terbatas dan bergantung pada input manual.
+- Filter posisi IT berdasarkan judul bisa salah: "Product Manager - Developer Experience" ikut lolos karena kata "Developer".
+- Perusahaan sering membuka posisi yang sama di beberapa kantor sebagai posting terpisah. Posting-posting itu digabung menjadi satu lowongan, tetapi lokasi yang tersimpan hanya dari posting yang pertama tersimpan.
 - Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
 ## Roadmap
