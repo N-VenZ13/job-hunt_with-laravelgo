@@ -70,7 +70,7 @@
                               title="{{ $job->published_at->timezone(config('app.display_timezone'))->translatedFormat('j F Y H:i T') }}">
                             {{ $job->published_at->diffForHumans() }}
                         </time>
-                        @foreach ($job->sources as $source)
+                        @foreach ($job->distinctSources() as $source)
                             <div class="mt-1">via <a href="{{ $source->pivot->url }}" target="_blank" rel="noopener" class="text-sky-700 hover:underline">{{ $source->name }}</a></div>
                         @endforeach
                     </div>
