@@ -60,8 +60,6 @@ func New(client *http.Client, baseURL, userAgent string) *Adapter {
 	}
 }
 
-func (a *Adapter) Key() string { return "remotive" }
-
 // Six hours keeps us at 4 requests a day, the maximum the terms advise.
 func (a *Adapter) MinInterval() time.Duration { return 6 * time.Hour }
 

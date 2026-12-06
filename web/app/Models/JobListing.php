@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\JobListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +61,18 @@ class JobListing extends Model
         return $this->belongsToMany(Source::class, 'job_listing_sources')
             ->withPivot('external_id', 'url')
             ->orderBy('job_listing_sources.first_seen_at');
+    }
+
+    /**
+     * One entry per source, for links. A company board can post the same role
+     * once per office; those postings merge into one listing (same dedup
+     * hash) and should still show a single "via ..." link.
+     *
+     * @return Collection<int, Source>
+     */
+    public function distinctSources(): Collection
+    {
+        return $this->sources->unique('id')->values();
     }
 
     #[Scope]

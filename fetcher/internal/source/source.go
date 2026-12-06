@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
+// Source fetches listings from one place. Which source it is (its key, name
+// and, for shared adapters, which company board) lives in the sources table,
+// not in the adapter.
 type Source interface {
-	// Key matches sources.key in the database, e.g. "remotive".
-	Key() string
-
 	// MinInterval is the shortest allowed gap between two fetches,
 	// taken from the source's own usage terms.
 	MinInterval() time.Duration

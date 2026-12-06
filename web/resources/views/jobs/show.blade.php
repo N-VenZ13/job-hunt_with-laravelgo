@@ -28,7 +28,7 @@
         </p>
 
         <div class="mt-5 flex flex-wrap gap-3">
-            @foreach ($job->sources as $source)
+            @foreach ($job->distinctSources() as $source)
                 <a href="{{ $source->pivot->url }}" target="_blank" rel="noopener"
                    class="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">
                     Lamar di {{ $source->name }} &nearr;
@@ -44,7 +44,7 @@
 
         <p class="mt-8 border-t border-slate-100 pt-4 text-xs text-slate-500">
             Sumber:
-            @foreach ($job->sources as $source)
+            @foreach ($job->distinctSources() as $source)
                 <a href="{{ $source->pivot->url }}" target="_blank" rel="noopener" class="text-sky-700 hover:underline">{{ $source->name }}</a>@if (! $loop->last), @endif
             @endforeach
         </p>

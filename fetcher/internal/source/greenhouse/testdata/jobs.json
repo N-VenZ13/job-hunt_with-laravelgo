@@ -1,0 +1,57 @@
+{
+  "jobs": [
+    {
+      "id": 5001,
+      "internal_job_id": 9001,
+      "title": "Junior Backend Engineer",
+      "company_name": "Acme Pay",
+      "absolute_url": "https://job-boards.greenhouse.io/acmepay/jobs/5001",
+      "location": { "name": "Jakarta, Jakarta, Indonesia" },
+      "content": "&lt;h3&gt;About the Role&lt;/h3&gt;&lt;p&gt;Build &lt;strong&gt;payment APIs&lt;/strong&gt; in Go &amp;amp; PostgreSQL.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;Write tests&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;",
+      "departments": [{ "id": 1, "name": "Engineering" }],
+      "offices": [{ "id": 2, "name": "Indonesia" }],
+      "first_published": "2026-11-30T03:49:00-05:00",
+      "updated_at": "2026-12-01T05:21:34-05:00",
+      "metadata": null
+    },
+    {
+      "id": 5002,
+      "title": "Sales Intern",
+      "company_name": "Acme Pay",
+      "absolute_url": "https://job-boards.greenhouse.io/acmepay/jobs/5002",
+      "location": { "name": "Jakarta, Jakarta, Indonesia" },
+      "content": "&lt;p&gt;Sell things.&lt;/p&gt;",
+      "departments": [{ "id": 3, "name": "Commercial" }],
+      "first_published": "2026-11-29T10:00:00Z",
+      "updated_at": "2026-11-29T10:00:00Z"
+    },
+    {
+      "id": 5003,
+      "title": "Site Reliability Engineer",
+      "company_name": "",
+      "absolute_url": "https://job-boards.greenhouse.io/acmepay/jobs/5003",
+      "location": { "name": "Jakarta, Indonesia; Kuala Lumpur, Malaysia" },
+      "content": "",
+      "departments": [],
+      "first_published": null,
+      "updated_at": "2026-12-02T08:00:00+07:00"
+    },
+    {
+      "id": 0,
+      "title": "Data Engineer",
+      "company_name": "Acme Pay",
+      "absolute_url": "https://job-boards.greenhouse.io/acmepay/jobs/0"
+    },
+    {
+      "id": 5005,
+      "title": "QA Engineer",
+      "company_name": "Acme Pay",
+      "absolute_url": ""
+    },
+    {
+      "id": "not-a-number",
+      "title": "Mobile Developer"
+    }
+  ],
+  "meta": { "total": 6 }
+}

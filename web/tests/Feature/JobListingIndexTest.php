@@ -110,6 +110,16 @@ class JobListingIndexTest extends TestCase
             ->assertSee('Remotive');
     }
 
+    public function test_a_listing_posted_several_times_by_one_source_gets_one_link(): void
+    {
+        // A board posting the same role once per office: one listing, two rows.
+        JobListing::factory()->fromSource($this->source)->fromSource($this->source)->create();
+
+        $html = $this->get(route('jobs.index'))->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, '>Remotive</a>'));
+    }
+
     public function test_query_count_does_not_grow_with_the_number_of_listings(): void
     {
         $countQueries = function (): int {

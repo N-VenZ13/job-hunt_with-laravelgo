@@ -25,6 +25,10 @@ func New(pool *pgxpool.Pool) *Store {
 type Source struct {
 	ID  int64
 	Key string
+	// Adapter names the fetcher code for this source ("remotive",
+	// "greenhouse"); Board tells a shared adapter which company to read.
+	Adapter string
+	Board   string
 	// Start time of the last successful fetch; nil if it never succeeded.
 	LastFetchedAt *time.Time
 	// Start time of the last attempt, failed or not; nil if never tried.
@@ -36,7 +40,7 @@ type Source struct {
 // ActiveSources lists the sources the scheduler should consider.
 func (s *Store) ActiveSources(ctx context.Context) ([]Source, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT s.id, s.key, s.last_fetched_at,
+		SELECT s.id, s.key, s.adapter, coalesce(s.board, ''), s.last_fetched_at,
 		       (SELECT max(f.started_at) FROM fetch_logs f WHERE f.source_id = s.id)
 		FROM sources s
 		WHERE s.is_active
@@ -46,7 +50,7 @@ func (s *Store) ActiveSources(ctx context.Context) ([]Source, error) {
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Source, error) {
 		var src Source
-		err := row.Scan(&src.ID, &src.Key, &src.LastFetchedAt, &src.LastAttemptAt)
+		err := row.Scan(&src.ID, &src.Key, &src.Adapter, &src.Board, &src.LastFetchedAt, &src.LastAttemptAt)
 		return src, err
 	})
 }

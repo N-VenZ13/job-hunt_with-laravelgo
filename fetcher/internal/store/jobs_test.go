@@ -70,8 +70,8 @@ func setup(t *testing.T) fixture {
 	f := fixture{store: New(pool), pool: pool}
 	for key, id := range map[string]*int64{"source-a": &f.srcA, "source-b": &f.srcB} {
 		err := pool.QueryRow(ctx,
-			`INSERT INTO sources (key, name, type, created_at, updated_at)
-			 VALUES ($1, $1, 'api', now(), now()) RETURNING id`, key).Scan(id)
+			`INSERT INTO sources (key, name, type, adapter, board, created_at, updated_at)
+			 VALUES ($1, $1, 'ats', 'greenhouse', $1, now(), now()) RETURNING id`, key).Scan(id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -307,7 +307,8 @@ func TestActiveSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(srcs) != 1 || srcs[0].Key != "source-a" || srcs[0].LastFetchedAt != nil || srcs[0].LastAttemptAt != nil {
+	if len(srcs) != 1 || srcs[0].Key != "source-a" || srcs[0].Adapter != "greenhouse" || srcs[0].Board != "source-a" ||
+		srcs[0].LastFetchedAt != nil || srcs[0].LastAttemptAt != nil {
 		t.Fatalf("ActiveSources = %+v, want only source-a, never tried", srcs)
 	}
 
