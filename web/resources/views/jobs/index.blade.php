@@ -46,7 +46,18 @@
         </p>
     @endif
 
-    <p class="mt-6 text-sm text-slate-500">{{ number_format($jobs->total(), 0, ',', '.') }} lowongan</p>
+    <div class="mt-6 flex items-center justify-between gap-4 text-sm">
+        <p class="text-slate-500">{{ number_format($jobs->total(), 0, ',', '.') }} lowongan</p>
+        @if (array_filter($filters))
+            {{-- Guests are sent to login first and come back to this form afterwards. --}}
+            <a href="{{ route('alerts.create', array_filter([
+                    'keyword' => $filters['q'] ?? null,
+                    'location' => $filters['location'] ?? null,
+                    'remote_type' => $filters['remote'] ?? null,
+                    'level' => $filters['level'] ?? null,
+                ])) }}" class="font-medium text-sky-700 hover:underline">Simpan pencarian ini sebagai alert</a>
+        @endif
+    </div>
 
     @if ($jobs->isEmpty())
         <div class="mt-3 rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
