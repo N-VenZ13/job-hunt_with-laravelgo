@@ -39,24 +39,25 @@ const (
 // likely to be an outage or a format change than a real empty board.
 var ErrNoListings = errors.New("no usable listings")
 
+// Factory builds the adapter for one row of the sources table. board is
+// that row's board column: ignored by single-site adapters like Remotive,
+// required by shared ones like Greenhouse, where it names the company.
+type Factory func(board string) (source.Source, error)
+
 type Runner struct {
-	store   Store
-	sources map[string]source.Source
-	logger  *slog.Logger
-	now     func() time.Time
+	store     Store
+	factories map[string]Factory // keyed by sources.adapter
+	logger    *slog.Logger
+	now       func() time.Time
 }
 
-func New(st Store, logger *slog.Logger, sources ...source.Source) *Runner {
-	r := &Runner{
-		store:   st,
-		sources: make(map[string]source.Source, len(sources)),
-		logger:  logger,
-		now:     time.Now,
+func New(st Store, logger *slog.Logger, factories map[string]Factory) *Runner {
+	return &Runner{
+		store:     st,
+		factories: factories,
+		logger:    logger,
+		now:       time.Now,
 	}
-	for _, s := range sources {
-		r.sources[s.Key()] = s
-	}
-	return r
 }
 
 type Result struct {
@@ -95,14 +96,22 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 
 	type task struct {
 		id  int64
+		key string
 		src source.Source
 	}
 	var due []task
 	now := r.now()
 	for _, s := range active {
-		src, ok := r.sources[s.Key]
+		factory, ok := r.factories[s.Adapter]
 		if !ok {
-			r.logger.Warn("active source has no adapter", "source", s.Key)
+			r.logger.Warn("active source has no adapter", "source", s.Key, "adapter", s.Adapter)
+			continue
+		}
+		// A configuration problem, not a fetch attempt: it is not logged to
+		// fetch_logs, so fixing the row makes the source run on the next tick.
+		src, err := factory(s.Board)
+		if err != nil {
+			r.logger.Warn("source is misconfigured", "source", s.Key, "error", err)
 			continue
 		}
 		if s.LastAttemptAt != nil {
@@ -112,14 +121,14 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 				continue
 			}
 		}
-		due = append(due, task{s.ID, src})
+		due = append(due, task{s.ID, s.Key, src})
 	}
 
 	// Each goroutine writes only its own slot, so no mutex is needed.
 	results := make([]Result, len(due))
 	var wg sync.WaitGroup
 	for i, t := range due {
-		wg.Go(func() { results[i] = r.runOne(ctx, t.id, t.src) })
+		wg.Go(func() { results[i] = r.runOne(ctx, t.id, t.key, t.src) })
 	}
 	wg.Wait()
 
@@ -133,8 +142,8 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 	return results, nil
 }
 
-func (r *Runner) runOne(ctx context.Context, sourceID int64, src source.Source) (res Result) {
-	res.Key = src.Key()
+func (r *Runner) runOne(ctx context.Context, sourceID int64, key string, src source.Source) (res Result) {
+	res.Key = key
 	startedAt := r.now()
 
 	defer func() {

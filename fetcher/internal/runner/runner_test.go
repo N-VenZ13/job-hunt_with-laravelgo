@@ -24,7 +24,15 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) ActiveSources(context.Context) ([]store.Source, error) {
-	return f.sources, nil
+	// Most tests have one adapter per source; let them leave Adapter out.
+	rows := make([]store.Source, len(f.sources))
+	for i, s := range f.sources {
+		if s.Adapter == "" {
+			s.Adapter = s.Key
+		}
+		rows[i] = s
+	}
+	return rows, nil
 }
 
 func (f *fakeStore) SaveFetch(_ context.Context, id int64, _ time.Time, jobs []normalize.Job) (store.SaveResult, error) {
@@ -57,7 +65,6 @@ type fakeSource struct {
 	fetch func(ctx context.Context) ([]source.RawJob, error)
 }
 
-func (s *fakeSource) Key() string                { return s.key }
 func (s *fakeSource) MinInterval() time.Duration { return s.every }
 func (s *fakeSource) Fetch(ctx context.Context) ([]source.RawJob, error) {
 	s.calls.Add(1)
@@ -74,8 +81,13 @@ func raw(id string) source.RawJob {
 
 var now = time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 
-func newRunner(st *fakeStore, srcs ...source.Source) *Runner {
-	r := New(st, slog.New(slog.DiscardHandler), srcs...)
+// newRunner registers every fake as its own adapter, named after its key.
+func newRunner(st *fakeStore, srcs ...*fakeSource) *Runner {
+	factories := make(map[string]Factory, len(srcs))
+	for _, s := range srcs {
+		factories[s.key] = func(string) (source.Source, error) { return s, nil }
+	}
+	r := New(st, slog.New(slog.DiscardHandler), factories)
 	r.now = func() time.Time { return now }
 	return r
 }
@@ -240,6 +252,59 @@ func TestRunOnceIgnoresSourcesWithoutAdapter(t *testing.T) {
 	}
 	if len(results) != 0 || len(st.logs) != 0 {
 		t.Errorf("unknown source should be skipped quietly, got %+v", results)
+	}
+}
+
+func TestRunOnceBuildsOneAdapterPerBoard(t *testing.T) {
+	// Two companies on the same shared adapter, like two Greenhouse boards.
+	var mu sync.Mutex
+	var boards []string
+	factories := map[string]Factory{
+		"greenhouse": func(board string) (source.Source, error) {
+			mu.Lock()
+			boards = append(boards, board)
+			mu.Unlock()
+			return &fakeSource{key: board, every: time.Hour, fetch: returns(raw(board))}, nil
+		},
+	}
+	st := &fakeStore{sources: []store.Source{
+		{ID: 1, Key: "greenhouse-acme", Adapter: "greenhouse", Board: "acme"},
+		{ID: 2, Key: "greenhouse-globex", Adapter: "greenhouse", Board: "globex"},
+	}}
+	r := New(st, slog.New(slog.DiscardHandler), factories)
+	r.now = func() time.Time { return now }
+
+	results, err := r.RunOnce(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byKey(results)
+	if len(results) != 2 || got["greenhouse-acme"].Err != nil || got["greenhouse-globex"].Err != nil {
+		t.Fatalf("results = %+v", results)
+	}
+	if st.saved[1][0].ExternalID != "acme" || st.saved[2][0].ExternalID != "globex" {
+		t.Errorf("each source should be saved from its own board, got %v", st.saved)
+	}
+	if len(boards) != 2 {
+		t.Errorf("factory called for boards %v, want acme and globex", boards)
+	}
+}
+
+func TestRunOnceSkipsMisconfiguredSources(t *testing.T) {
+	factories := map[string]Factory{
+		"greenhouse": func(board string) (source.Source, error) {
+			return nil, errors.New("greenhouse: board is required")
+		},
+	}
+	st := &fakeStore{sources: []store.Source{{ID: 1, Key: "greenhouse-missing", Adapter: "greenhouse"}}}
+	r := New(st, slog.New(slog.DiscardHandler), factories)
+
+	results, err := r.RunOnce(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 0 || len(st.logs) != 0 {
+		t.Errorf("a misconfigured source must be skipped without a fetch log, got %+v", results)
 	}
 }
 

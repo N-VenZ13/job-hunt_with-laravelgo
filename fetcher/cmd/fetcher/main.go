@@ -17,6 +17,7 @@ import (
 
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/config"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/runner"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/remotive"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/store"
 )
@@ -64,9 +65,13 @@ func run(logger *slog.Logger, once bool) error {
 	// timeout guarantees a dead source cannot hang a run forever.
 	httpClient := &http.Client{Timeout: cfg.HTTPTimeout}
 
-	r := runner.New(store.New(pool), logger,
-		remotive.New(httpClient, remotive.DefaultBaseURL, userAgent),
-	)
+	// Keys match sources.adapter. Adding a company that uses Greenhouse is a
+	// new row in the sources table; only a new kind of source needs code here.
+	r := runner.New(store.New(pool), logger, map[string]runner.Factory{
+		"remotive": func(string) (source.Source, error) {
+			return remotive.New(httpClient, remotive.DefaultBaseURL, userAgent), nil
+		},
+	})
 
 	if once {
 		results, err := r.RunOnce(ctx)
