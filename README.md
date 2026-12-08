@@ -55,6 +55,8 @@ flowchart LR
 | Email alert: satu email ringkasan per pengguna per hari, dikirim lewat queue | Perintah terjadwal hanya menitipkan satu job per pengguna ke queue; worker yang mengirim. Email yang gagal dicoba ulang sendiri tanpa menghambat pengguna lain, dan pengguna dengan 10 alert tetap menerima satu email, bukan sepuluh |
 | Lowongan yang sudah dikirim dicatat di `job_alert_deliveries` (unik per alert + lowongan) | Job di queue bisa berjalan dua kali; catatan ini membuat pengiriman idempoten. Pencatatan dan pengiriman ada dalam satu transaksi, jadi kalau pengiriman gagal, retry mengirim lowongan yang sama |
 | Izin email per sumber lewat kolom `sources.allow_email`, bawaannya mati | Sumber baru tidak ikut email sebelum ketentuannya dicek. Lupa mengatur seeder berarti tidak ada email, bukan email yang melanggar ketentuan sumber |
+| "Skill paling dicari" diurutkan menurut jumlah perusahaan, bukan jumlah lowongan | Satu perusahaan bisa membuka puluhan posisi dengan stack yang sama (di data kita, satu perusahaan menyumbang separuh lowongan); menghitung perusahaan membuat urutannya tidak didominasi satu pemberi kerja. Jumlah lowongan tetap ditampilkan |
+| Statistik dihitung di database (`GROUP BY`) tanpa cache | Beberapa query agregasi kecil yang dibantu index; cache baru ditambahkan kalau terbukti lambat |
 | Deskripsi dari halaman karier perusahaan hanya ditampilkan sebagai ringkasan | Teks itu milik perusahaan dan tidak disertai izin pemakaian ulang; pembaca diarahkan ke halaman aslinya. Sumber yang mengizinkan (Remotive) ditampilkan penuh |
 
 ## Struktur folder
@@ -107,6 +109,7 @@ Halaman yang tersedia:
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
 - `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level; minimal satu, maksimal 10 per pengguna). Bisa dibuat dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
 - `/applications` — **Lamaran saya**: tracker lowongan yang disimpan, dengan status (disimpan, dilamar, interview, tawaran, ditolak) dan catatan pribadi. Lowongan disimpan dari halaman daftar atau halaman detail.
+- `/stats` — **Statistik**: skill paling dicari (bisa dipersempit per kategori), lowongan terbuka per kota, dan lowongan baru per minggu selama 12 minggu terakhir (Senin–Minggu WIB). Semua angka mentah ikut ditampilkan, tanpa library grafik.
 - Setelah mendaftar, pengguna menerima tautan verifikasi email. Website bisa dipakai tanpa verifikasi, tetapi email alert hanya dikirim ke alamat yang sudah diverifikasi, supaya tidak ada yang menerima email tanpa pernah mendaftar.
 
 Di lingkungan lokal `MAIL_MAILER=log`, jadi email (misalnya tautan reset password) tidak benar-benar dikirim, melainkan ditulis ke `storage/logs/laravel.log`.
@@ -218,6 +221,7 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Workable hanya memberi tanggal publikasi tanpa jam, sehingga jam yang tampil (07.00 WIB, yaitu tengah malam UTC) tidak bermakna. Workable juga hanya memberi tanda "boleh remote"; lowongan tanpa tanda itu bisa on-site atau hybrid, jadi tipe kerjanya ditampilkan sebagai tidak diketahui.
 - Banyak akun Workable perusahaan Indonesia yang dicek mengembalikan nol lowongan lewat endpoint publik, walaupun akunnya ada. Penyebabnya belum diketahui.
 - Email alert dikirim *at-least-once*: dalam kasus yang sangat jarang (email sudah terkirim tetapi transaksi database gagal di-commit), retry bisa mengirim email yang sama dua kali. Kebalikannya, email yang hilang, dianggap lebih buruk.
+- Statistik masih dihitung dari data yang sedikit (puluhan lowongan, sebagian besar dari beberapa perusahaan) dan hanya dari sumber terbuka, jadi angkanya menggambarkan lowongan yang dikumpulkan, bukan pasar kerja. Tren mingguan baru bermakna setelah fetcher berjalan beberapa minggu.
 - Auto-tagging berbasis pola teks: teknologi yang disebut sebagai "nilai plus" ikut terhitung, dan "Go" di kalimat biasa ("experience with Go and Python") bisa terlewat. Bahasa satu huruf (C, R) sengaja tidak dideteksi. Lowongan yang ditemukan di beberapa sumber memakai tag dari sumber yang terakhir menyimpannya.
 - Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
