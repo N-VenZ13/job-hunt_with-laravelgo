@@ -38,6 +38,7 @@
 
     <footer class="mx-auto max-w-4xl px-4 pb-10 text-xs text-slate-500">
         Data diambil dari sumber lowongan yang terbuka. Setiap lowongan menyebut sumbernya dan menautkan ke halaman aslinya.
+        <a href="{{ route('status') }}" class="text-sky-700 hover:underline">Status sumber</a>
     </footer>
 </body>
 </html>

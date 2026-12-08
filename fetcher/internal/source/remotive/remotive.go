@@ -96,12 +96,12 @@ func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("remotive: unexpected status %d", resp.StatusCode)
+		return nil, fmt.Errorf("remotive: %w", &source.StatusError{Code: resp.StatusCode})
 	}
 
 	var body response
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(&body); err != nil {
-		return nil, fmt.Errorf("remotive: decode response: %w", err)
+		return nil, fmt.Errorf("remotive: decode response: %w: %w", source.ErrBadResponse, err)
 	}
 
 	jobs := make([]source.RawJob, 0, len(body.Jobs))

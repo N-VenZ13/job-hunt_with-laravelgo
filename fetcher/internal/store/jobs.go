@@ -193,7 +193,8 @@ type FetchLog struct {
 	Duration  time.Duration
 	Fetched   int
 	Result    SaveResult
-	Err       error // nil means success
+	Err       error  // nil means success
+	ErrKind   string // short category for the public status page
 }
 
 // LogFetch records one attempt, successful or not. It runs outside the
@@ -210,10 +211,10 @@ func (s *Store) LogFetch(ctx context.Context, l FetchLog) error {
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO fetch_logs (
 			source_id, status, fetched_count, created_count, updated_count,
-			duration_ms, error, started_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			duration_ms, error, error_kind, started_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		l.SourceID, status, l.Fetched, l.Result.Created, l.Result.Updated,
-		l.Duration.Milliseconds(), errText, l.StartedAt.UTC(),
+		l.Duration.Milliseconds(), errText, nullIfEmpty(l.ErrKind), l.StartedAt.UTC(),
 	)
 	if err != nil {
 		return fmt.Errorf("insert fetch log: %w", err)

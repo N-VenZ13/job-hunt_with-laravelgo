@@ -57,6 +57,7 @@ flowchart LR
 | Izin email per sumber lewat kolom `sources.allow_email`, bawaannya mati | Sumber baru tidak ikut email sebelum ketentuannya dicek. Lupa mengatur seeder berarti tidak ada email, bukan email yang melanggar ketentuan sumber |
 | "Skill paling dicari" diurutkan menurut jumlah perusahaan, bukan jumlah lowongan | Satu perusahaan bisa membuka puluhan posisi dengan stack yang sama (di data kita, satu perusahaan menyumbang separuh lowongan); menghitung perusahaan membuat urutannya tidak didominasi satu pemberi kerja. Jumlah lowongan tetap ditampilkan |
 | Statistik dihitung di database (`GROUP BY`) tanpa cache | Beberapa query agregasi kecil yang dibantu index; cache baru ditambahkan kalau terbukti lambat |
+| Jenis error fetch diklasifikasikan di Go dari tipenya, bukan dari teks pesannya | Go masih punya tipe error (`errors.Is`/`errors.As`: timeout, status HTTP, format berubah); mencocokkan teks di PHP akan rusak diam-diam saat pesan diubah. Halaman status publik hanya menampilkan kategori, karena pesan lengkap bisa memuat SQL, nama constraint, atau URL internal |
 | Deskripsi dari halaman karier perusahaan hanya ditampilkan sebagai ringkasan | Teks itu milik perusahaan dan tidak disertai izin pemakaian ulang; pembaca diarahkan ke halaman aslinya. Sumber yang mengizinkan (Remotive) ditampilkan penuh |
 
 ## Struktur folder
@@ -110,6 +111,7 @@ Halaman yang tersedia:
 - `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level; minimal satu, maksimal 10 per pengguna). Bisa dibuat dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
 - `/applications` — **Lamaran saya**: tracker lowongan yang disimpan, dengan status (disimpan, dilamar, interview, tawaran, ditolak) dan catatan pribadi. Lowongan disimpan dari halaman daftar atau halaman detail.
 - `/stats` — **Statistik**: skill paling dicari (bisa dipersempit per kategori), lowongan terbuka per kota, dan lowongan baru per minggu selama 12 minggu terakhir (Senin–Minggu WIB). Semua angka mentah ikut ditampilkan, tanpa library grafik.
+- `/status` — **Status sumber**: untuk setiap sumber, percobaan terakhir, kapan terakhir berhasil, tingkat keberhasilan dan rata-rata durasi 7 hari, jumlah lowongan terbuka, serta jenis error terakhir (tanpa pesan mentah). Sumber aktif yang belum berhasil diambil lebih dari 24 jam ditandai "Tertinggal".
 - Setelah mendaftar, pengguna menerima tautan verifikasi email. Website bisa dipakai tanpa verifikasi, tetapi email alert hanya dikirim ke alamat yang sudah diverifikasi, supaya tidak ada yang menerima email tanpa pernah mendaftar.
 
 Di lingkungan lokal `MAIL_MAILER=log`, jadi email (misalnya tautan reset password) tidak benar-benar dikirim, melainkan ditulis ke `storage/logs/laravel.log`.
@@ -171,6 +173,8 @@ Cara kerja satu putaran:
 4. Normalisasi (termasuk deteksi teknologi, lihat di bawah), lalu simpan dalam satu transaksi per sumber, dan catat hasilnya ke `fetch_logs`.
 
 **Auto-tagging.** Normalizer mendeteksi teknologi yang disebut di judul dan deskripsi (sekitar 45 tag: bahasa, framework, database, cloud, tool) dengan kamus di `internal/normalize/tags.go`. Saat start, fetcher menyelaraskan tabel `tags` dengan kamus itu, dan setiap kali lowongan disimpan, tag-nya diganti dengan hasil deteksi terbaru. Nama yang juga kata biasa ditangani khusus: "Go" hanya dihitung di konteks teknologi ("Golang", "(Go)", "Go, Python", "Go developer"), "Swift" dan "Rails" harus berhuruf kapital, dan "React Native" tidak ikut dihitung sebagai React. Lowongan yang menyebut lebih dari 15 teknologi dianggap menempelkan daftar (misalnya agensi perekrutan yang menyebut semua keahlian yang mereka layani), jadi hanya judulnya yang dipakai.
+
+Setiap kegagalan dicatat dengan jenisnya di `fetch_logs.error_kind` (`timeout`, `unreachable`, `rate_limited`, `server_error`, `http_error`, `bad_response`, `no_listings`, `save_failed`, `cancelled`, `internal`). Adapter membungkus status HTTP sebagai `source.StatusError` dan data yang tidak bisa dibaca sebagai `source.ErrBadResponse`, lalu runner menentukan jenisnya dengan `errors.Is`/`errors.As`.
 
 Hasil kosong dari sumber dianggap gagal dan tidak disimpan, karena menyimpan daftar kosong akan menutup semua lowongan sumber itu. Akibatnya, sumber yang benar-benar tidak punya lowongan akan tercatat gagal.
 

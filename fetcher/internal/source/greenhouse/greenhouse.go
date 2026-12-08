@@ -90,12 +90,12 @@ func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
 
 	if resp.StatusCode != http.StatusOK {
 		// 404 usually means the company left Greenhouse or renamed its board.
-		return nil, fmt.Errorf("greenhouse %s: unexpected status %d", a.board, resp.StatusCode)
+		return nil, fmt.Errorf("greenhouse %s: %w", a.board, &source.StatusError{Code: resp.StatusCode})
 	}
 
 	var body response
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(&body); err != nil {
-		return nil, fmt.Errorf("greenhouse %s: decode response: %w", a.board, err)
+		return nil, fmt.Errorf("greenhouse %s: decode response: %w: %w", a.board, source.ErrBadResponse, err)
 	}
 
 	jobs := make([]source.RawJob, 0, len(body.Jobs))
