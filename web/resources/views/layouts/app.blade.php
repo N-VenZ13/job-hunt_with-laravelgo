@@ -14,6 +14,7 @@
                 <p class="mt-1 text-sm text-slate-500">Lowongan developer dari banyak sumber, dalam satu tempat.</p>
             </div>
             <nav class="flex shrink-0 items-center gap-4 text-sm">
+                <a href="{{ route('stats') }}" class="text-sky-700 hover:underline">Statistik</a>
                 @auth
                     <a href="{{ route('applications.index') }}" class="text-sky-700 hover:underline">Lamaran saya</a>
                     <a href="{{ route('alerts.index') }}" class="text-sky-700 hover:underline">Alert saya</a>

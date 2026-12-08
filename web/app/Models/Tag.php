@@ -16,6 +16,15 @@ class Tag extends Model
     /** @use HasFactory<TagFactory> */
     use HasFactory;
 
+    // Keys are the values in the category column, values are what users see.
+    public const CATEGORIES = [
+        'language' => 'Bahasa',
+        'framework' => 'Framework',
+        'database' => 'Database',
+        'cloud' => 'Cloud',
+        'tool' => 'Tool',
+    ];
+
     /**
      * @return BelongsToMany<JobListing, $this>
      */

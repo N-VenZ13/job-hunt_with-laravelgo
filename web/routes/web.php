@@ -3,10 +3,12 @@
 use App\Http\Controllers\JobAlertController;
 use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\JobListingController;
+use App\Http\Controllers\StatsController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [JobListingController::class, 'index'])->name('jobs.index');
 Route::get('/jobs/{job}', [JobListingController::class, 'show'])->whereNumber('job')->name('jobs.show');
+Route::get('/stats', StatsController::class)->name('stats');
 
 Route::middleware('auth')->group(function () {
     Route::get('/jobs/{job}/track', [JobListingController::class, 'track'])->whereNumber('job')->name('jobs.track');
