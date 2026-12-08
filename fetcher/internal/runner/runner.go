@@ -67,6 +67,7 @@ type Result struct {
 	Saved    store.SaveResult
 	Duration time.Duration
 	Err      error
+	ErrKind  string // one of the Kind constants, empty on success
 }
 
 // Run fetches once right away and then on every tick until ctx is cancelled.
@@ -150,6 +151,7 @@ func (r *Runner) runOne(ctx context.Context, sourceID int64, key string, src sou
 		// A bug in one adapter must not take the whole process down.
 		if p := recover(); p != nil {
 			res.Err = fmt.Errorf("panic: %v", p)
+			res.ErrKind = KindInternal
 		}
 		res.Duration = r.now().Sub(startedAt)
 		r.record(ctx, sourceID, startedAt, res)
@@ -158,6 +160,7 @@ func (r *Runner) runOne(ctx context.Context, sourceID int64, key string, src sou
 	raw, err := src.Fetch(ctx)
 	if err != nil {
 		res.Err = fmt.Errorf("fetch: %w", err)
+		res.ErrKind = fetchErrorKind(err)
 		return res
 	}
 	res.Fetched = len(raw)
@@ -174,12 +177,14 @@ func (r *Runner) runOne(ctx context.Context, sourceID int64, key string, src sou
 	}
 	if len(jobs) == 0 {
 		res.Err = ErrNoListings
+		res.ErrKind = KindNoListings
 		return res
 	}
 
 	res.Saved, err = r.store.SaveFetch(ctx, sourceID, startedAt, jobs)
 	if err != nil {
 		res.Err = fmt.Errorf("save: %w", err)
+		res.ErrKind = KindSaveFailed
 	}
 	return res
 }
@@ -210,6 +215,7 @@ func (r *Runner) record(ctx context.Context, sourceID int64, startedAt time.Time
 		Fetched:   res.Fetched,
 		Result:    res.Saved,
 		Err:       res.Err,
+		ErrKind:   res.ErrKind,
 	})
 	if err != nil {
 		r.logger.Error("could not write fetch log", "source", res.Key, "error", err)

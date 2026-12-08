@@ -278,7 +278,7 @@ func TestLogFetch(t *testing.T) {
 	ctx := context.Background()
 
 	ok := FetchLog{SourceID: f.srcA, StartedAt: at(1), Duration: 1500 * time.Millisecond, Fetched: 3, Result: SaveResult{Created: 2, Updated: 1}}
-	failed := FetchLog{SourceID: f.srcB, StartedAt: at(1), Duration: 15 * time.Second, Err: errors.New("remotive: unexpected status 429")}
+	failed := FetchLog{SourceID: f.srcB, StartedAt: at(1), Duration: 15 * time.Second, Err: errors.New("remotive: unexpected status 429"), ErrKind: "rate_limited"}
 	for _, l := range []FetchLog{ok, failed} {
 		if err := f.store.LogFetch(ctx, l); err != nil {
 			t.Fatal(err)
@@ -287,11 +287,11 @@ func TestLogFetch(t *testing.T) {
 
 	if n := f.count(t, `SELECT count(*) FROM fetch_logs
 		WHERE status = 'success' AND fetched_count = 3 AND created_count = 2 AND updated_count = 1
-		  AND duration_ms = 1500 AND error IS NULL`); n != 1 {
+		  AND duration_ms = 1500 AND error IS NULL AND error_kind IS NULL`); n != 1 {
 		t.Error("success log not stored as expected")
 	}
 	if n := f.count(t, `SELECT count(*) FROM fetch_logs
-		WHERE status = 'failed' AND error LIKE '%429%' AND duration_ms = 15000`); n != 1 {
+		WHERE status = 'failed' AND error LIKE '%429%' AND error_kind = 'rate_limited' AND duration_ms = 15000`); n != 1 {
 		t.Error("failure log not stored as expected")
 	}
 }

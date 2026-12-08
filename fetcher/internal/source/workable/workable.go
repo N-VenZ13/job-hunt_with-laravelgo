@@ -101,12 +101,12 @@ func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
 
 	if resp.StatusCode != http.StatusOK {
 		// 404 means the account does not exist (any more).
-		return nil, fmt.Errorf("workable %s: unexpected status %d", a.account, resp.StatusCode)
+		return nil, fmt.Errorf("workable %s: %w", a.account, &source.StatusError{Code: resp.StatusCode})
 	}
 
 	var body response
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(&body); err != nil {
-		return nil, fmt.Errorf("workable %s: decode response: %w", a.account, err)
+		return nil, fmt.Errorf("workable %s: decode response: %w: %w", a.account, source.ErrBadResponse, err)
 	}
 
 	company := strings.TrimSpace(body.Name)

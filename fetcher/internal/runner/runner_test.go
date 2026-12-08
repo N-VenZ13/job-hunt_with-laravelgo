@@ -160,7 +160,7 @@ func TestRunOnceRespectsMinInterval(t *testing.T) {
 
 func TestRunOnceOneFailureDoesNotStopOthers(t *testing.T) {
 	broken := &fakeSource{key: "broken", every: time.Hour, fetch: func(context.Context) ([]source.RawJob, error) {
-		return nil, errors.New("unexpected status 429")
+		return nil, &source.StatusError{Code: 429}
 	}}
 	healthy := &fakeSource{key: "healthy", every: time.Hour, fetch: returns(raw("1"), raw("2"))}
 	st := &fakeStore{sources: []store.Source{{ID: 1, Key: "broken"}, {ID: 2, Key: "healthy"}}}
@@ -179,6 +179,9 @@ func TestRunOnceOneFailureDoesNotStopOthers(t *testing.T) {
 	if st.logs[1].Err == nil || st.logs[2].Err != nil {
 		t.Errorf("both attempts should be logged, with the error only on the broken one: %+v", st.logs)
 	}
+	if st.logs[1].ErrKind != KindRateLimited || st.logs[2].ErrKind != "" {
+		t.Errorf("error kinds = %q / %q, want %q / none", st.logs[1].ErrKind, st.logs[2].ErrKind, KindRateLimited)
+	}
 }
 
 func TestRunOnceRecoversFromPanic(t *testing.T) {
@@ -193,8 +196,8 @@ func TestRunOnceRecoversFromPanic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if results[0].Err == nil || st.logs[1].Err == nil {
-		t.Errorf("panic should become a logged error, got %+v", results[0])
+	if results[0].Err == nil || st.logs[1].Err == nil || st.logs[1].ErrKind != KindInternal {
+		t.Errorf("panic should become a logged internal error, got %+v", results[0])
 	}
 }
 
@@ -222,8 +225,8 @@ func TestRunOnceRefusesToSaveEmptyResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !errors.Is(results[0].Err, ErrNoListings) {
-		t.Errorf("err = %v, want ErrNoListings", results[0].Err)
+	if !errors.Is(results[0].Err, ErrNoListings) || st.logs[1].ErrKind != KindNoListings {
+		t.Errorf("err = %v (kind %q), want ErrNoListings", results[0].Err, st.logs[1].ErrKind)
 	}
 	if _, saved := st.saved[1]; saved {
 		t.Error("an empty batch must not be saved, it would close every listing")
@@ -238,7 +241,7 @@ func TestRunOnceReportsSaveErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if results[0].Err == nil || st.logs[1].Err == nil || st.logs[1].Fetched != 1 {
+	if results[0].Err == nil || st.logs[1].Err == nil || st.logs[1].Fetched != 1 || st.logs[1].ErrKind != KindSaveFailed {
 		t.Errorf("save error should be returned and logged, got %+v / %+v", results[0], st.logs[1])
 	}
 }
