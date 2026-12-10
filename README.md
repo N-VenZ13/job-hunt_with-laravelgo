@@ -4,7 +4,7 @@
 
 Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
 
-> **Status:** Tahap 1 (MVP) dan Tahap 2 (fitur pengguna) selesai. Berikutnya Tahap 3: auto-tagging stack, statistik, health dashboard sumber, dan benchmark.
+> **Status:** Tahap 1 (MVP) dan Tahap 2 (fitur pengguna) selesai. Tahap 3: auto-tagging stack, statistik, health dashboard sumber, dan benchmark sudah selesai; tinggal penutup.
 
 ## Arsitektur
 
@@ -49,6 +49,7 @@ flowchart LR
 | PostgreSQL | Upsert (`ON CONFLICT`) dan full-text search bawaan |
 | Waktu disimpan dalam UTC, termasuk zona waktu sesi koneksi PostgreSQL | Ditampilkan dalam Asia/Jakarta di sisi website. Laravel mengirim waktu tanpa offset, sehingga koneksinya dipaksa ke UTC (`'timezone' => 'UTC'` di `config/database.php`); tanpa itu, server PostgreSQL dengan zona lokal (misalnya Asia/Bangkok) menyimpan waktu bergeser beberapa jam |
 | Paralel dengan `sync.WaitGroup`, bukan `errgroup` | Kegagalan satu sumber tidak boleh membatalkan sumber lain, jadi pembatalan otomatis `errgroup` tidak dibutuhkan; cukup standard library |
+| Paralelisme dibatasi (`FETCH_CONCURRENCY`, bawaan 8) dengan semaphore dari *buffered channel* | Tanpa batas, puluhan sumber sekaligus akan mengantre di pool koneksi database (bawaan pgx: `max(4, jumlah CPU)`) dan membanjiri sumber dengan request bersamaan dari satu IP. Benchmark di bawah menunjukkan batas 8 tetap jauh lebih cepat daripada berurutan |
 | Lowongan disimpan berurutan menurut `dedup_hash` | Transaksi paralel selalu mengunci baris dengan urutan yang sama, sehingga terhindar dari deadlock |
 | Satu adapter per jenis ATS, perusahaan diatur lewat kolom `adapter` + `board` | Menambah perusahaan cukup satu baris data; hanya jenis sumber baru yang butuh kode |
 | Autentikasi dengan Laravel Fortify, tampilan Blade sendiri | Logika login, reset password, dan rate limit memakai package resmi yang masih dirawat; tampilan tetap di tangan kita. Breeze tidak dipakai karena sudah tidak dikembangkan sejak Laravel 12 |
@@ -169,7 +170,7 @@ Cara kerja satu putaran:
 
 1. Ambil sumber yang aktif di tabel `sources` dan punya adapter di Go.
 2. Lewati sumber yang belum waktunya. Jarak minimum (`MinInterval`) ditentukan oleh tiap adapter sesuai ketentuan sumbernya, dan dihitung dari **percobaan terakhir** di `fetch_logs`, termasuk yang gagal, supaya sumber yang sedang error tidak diminta ulang terlalu sering.
-3. Ambil semua sumber yang sudah waktunya **secara paralel** (satu goroutine per sumber). Satu sumber yang gagal, timeout, atau bahkan panic tidak menghentikan sumber lain.
+3. Ambil semua sumber yang sudah waktunya **secara paralel** (satu goroutine per sumber, paling banyak `FETCH_CONCURRENCY` sekaligus; `0` berarti tanpa batas, `1` berarti berurutan). Satu sumber yang gagal, timeout, atau bahkan panic tidak menghentikan sumber lain.
 4. Normalisasi (termasuk deteksi teknologi, lihat di bawah), lalu simpan dalam satu transaksi per sumber, dan catat hasilnya ke `fetch_logs`.
 
 **Auto-tagging.** Normalizer mendeteksi teknologi yang disebut di judul dan deskripsi (sekitar 45 tag: bahasa, framework, database, cloud, tool) dengan kamus di `internal/normalize/tags.go`. Saat start, fetcher menyelaraskan tabel `tags` dengan kamus itu, dan setiap kali lowongan disimpan, tag-nya diganti dengan hasil deteksi terbaru. Nama yang juga kata biasa ditangani khusus: "Go" hanya dihitung di konteks teknologi ("Golang", "(Go)", "Go, Python", "Go developer"), "Swift" dan "Rails" harus berhuruf kapital, dan "React Native" tidak ikut dihitung sebagai React. Lowongan yang menyebut lebih dari 15 teknologi dianggap menempelkan daftar (misalnya agensi perekrutan yang menyebut semua keahlian yang mereka layani), jadi hanya judulnya yang dipakai.
@@ -177,6 +178,29 @@ Cara kerja satu putaran:
 Setiap kegagalan dicatat dengan jenisnya di `fetch_logs.error_kind` (`timeout`, `unreachable`, `rate_limited`, `server_error`, `http_error`, `bad_response`, `no_listings`, `save_failed`, `cancelled`, `internal`). Adapter membungkus status HTTP sebagai `source.StatusError` dan data yang tidak bisa dibaca sebagai `source.ErrBadResponse`, lalu runner menentukan jenisnya dengan `errors.Is`/`errors.As`.
 
 Hasil kosong dari sumber dianggap gagal dan tidak disimpan, karena menyimpan daftar kosong akan menutup semua lowongan sumber itu. Akibatnya, sumber yang benar-benar tidak punya lowongan akan tercatat gagal.
+
+#### Benchmark: paralel vs berurutan
+
+```bash
+cd fetcher
+go test ./internal/runner -run '^$' -bench RunOnce -benchtime 3x
+```
+
+Benchmark ini menjalankan runner, adapter Greenhouse, dan normalizer yang sungguhan terhadap server palsu (`httptest`). Setiap server diberi jeda yang meniru waktu respons sumber asli di halaman `/status` (0,4–3,3 detik), dibagi sepuluh supaya benchmark cepat: 40, 60, 90, 110, 160, dan 330 ms, berulang. Penyimpanan memakai store palsu di memori, jadi waktu database tidak ikut diukur.
+
+Hasil di Intel Core i5-10310U (4 core / 8 thread), Windows, Go 1.27, median dari 3 kali percobaan:
+
+| Sumber | Berurutan (batas 1) | Batas 4 | Batas 8 | Tanpa batas | Percepatan tanpa batas |
+|---:|---:|---:|---:|---:|---:|
+| 6 | 0,81 dtk | 0,33 dtk | 0,33 dtk | 0,33 dtk | 2,4× |
+| 24 | 3,24 dtk | 0,90 dtk | 0,53 dtk | 0,33 dtk | 9,7× |
+
+Cara membacanya:
+
+- **Berurutan ≈ jumlah semua jeda** (6 sumber: 790 ms), **paralel ≈ jeda sumber yang paling lambat** (330 ms). Makin banyak sumber, makin besar selisihnya: dengan 24 sumber, paralel penuh hampir 10× lebih cepat.
+- Dengan 6 sumber, batas 4 sudah sama cepatnya dengan tanpa batas, karena sumber paling lambat (330 ms) menentukan total waktu dan sumber lain selesai lebih dulu.
+- Dengan 24 sumber, batas 8 tetap 6× lebih cepat daripada berurutan, sambil menjaga beban ke database dan ke sumber. Itu sebabnya batas bawaan di produksi adalah 8.
+- Angka ini mengukur waktu tunggu jaringan, bagian yang memang paling diuntungkan oleh goroutine. Dengan database sungguhan, pool koneksi menjadi batas tambahan saat menyimpan.
 
 #### Test database
 

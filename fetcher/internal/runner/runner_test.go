@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -336,5 +337,44 @@ func TestRunStopsWhenContextIsCancelled(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("Run did not return after cancel")
+	}
+}
+
+func TestRunOnceRespectsTheConcurrencyLimit(t *testing.T) {
+	for _, limit := range []int{1, 2} {
+		t.Run(fmt.Sprintf("limit %d", limit), func(t *testing.T) {
+			var inFlight, peak atomic.Int32
+			fetch := func(context.Context) ([]source.RawJob, error) {
+				n := inFlight.Add(1)
+				for {
+					p := peak.Load()
+					if n <= p || peak.CompareAndSwap(p, n) {
+						break
+					}
+				}
+				time.Sleep(30 * time.Millisecond) // long enough for the others to pile up
+				inFlight.Add(-1)
+				return []source.RawJob{raw("1")}, nil
+			}
+
+			var srcs []*fakeSource
+			st := &fakeStore{}
+			for i := range 6 {
+				key := fmt.Sprintf("s%d", i)
+				srcs = append(srcs, &fakeSource{key: key, every: time.Hour, fetch: fetch})
+				st.sources = append(st.sources, store.Source{ID: int64(i + 1), Key: key})
+			}
+
+			results, err := newRunner(st, srcs...).WithConcurrency(limit).RunOnce(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(results) != 6 || len(st.saved) != 6 {
+				t.Fatalf("every source should still run: %d results, %d saved", len(results), len(st.saved))
+			}
+			if got := int(peak.Load()); got != limit {
+				t.Errorf("at most %d fetches should overlap, saw %d", limit, got)
+			}
+		})
 	}
 }

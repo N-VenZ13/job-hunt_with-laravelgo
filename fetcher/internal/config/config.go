@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -21,6 +22,8 @@ type Config struct {
 	FetchInterval time.Duration
 	// Upper bound for a single HTTP request to a source.
 	HTTPTimeout time.Duration
+	// How many sources are fetched at the same time; 0 means no limit.
+	FetchConcurrency int
 }
 
 // Load builds a Config from the given lookup function. Passing os.Getenv in
@@ -50,6 +53,9 @@ func Load(getenv func(string) string) (Config, error) {
 		errs = append(errs, err)
 	}
 	if cfg.HTTPTimeout, err = parseDuration(getenv, "HTTP_TIMEOUT", 15*time.Second); err != nil {
+		errs = append(errs, err)
+	}
+	if cfg.FetchConcurrency, err = parseNonNegativeInt(getenv, "FETCH_CONCURRENCY", 8); err != nil {
 		errs = append(errs, err)
 	}
 
@@ -92,4 +98,19 @@ func parseDuration(getenv func(string) string, key string, fallback time.Duratio
 		return 0, fmt.Errorf("%s must be positive, got %s", key, raw)
 	}
 	return d, nil
+}
+
+func parseNonNegativeInt(getenv func(string) string, key string, fallback int) (int, error) {
+	raw := getenv(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %q is not a whole number", key, raw)
+	}
+	if n < 0 {
+		return 0, fmt.Errorf("%s must be 0 or more, got %d", key, n)
+	}
+	return n, nil
 }
