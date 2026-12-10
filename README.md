@@ -4,7 +4,7 @@
 
 Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
 
-> **Status:** Tahap 1 (MVP) dan Tahap 2 (fitur pengguna) selesai. Tahap 3: auto-tagging stack, statistik, health dashboard sumber, dan benchmark sudah selesai; tinggal penutup.
+> **Status:** Ketiga tahap selesai: MVP (pengumpulan, normalisasi, pencarian), fitur pengguna (akun, alert, tracker, email harian), dan pembeda (auto-tagging stack, statistik, status sumber, benchmark). Yang masih terbuka ada di [Roadmap](#roadmap).
 
 ## Arsitektur
 
@@ -18,25 +18,29 @@ flowchart LR
         A3[Lever, input manual]
     end
     subgraph Go["fetcher (Go)"]
-        S[Scheduler] --> F[Fetcher paralel<br/>satu goroutine per sumber]
-        F --> N[Normalizer]
+        S[Scheduler] --> F[Fetcher paralel<br/>maks. 8 goroutine sekaligus]
+        F --> N[Normalizer +<br/>auto-tagging]
         N --> D[Deduplikasi]
+        F --> L[Log fetch +<br/>jenis error]
     end
     A1 --> F
     A2 --> F
     A3 -.-> F
     D --> DB[(PostgreSQL)]
+    L --> DB
     subgraph Laravel["web (Laravel)"]
         W[Website: cari & filter,<br/>akun, alert, tracker]
+        ST["/stats dan /status"]
         SC[Scheduler 07.00 WIB] --> Q[Queue]
         Q --> M[Matcher] --> E[Email ringkasan harian]
     end
     DB --> W
+    DB --> ST
     DB --> M
 ```
 
-- **fetcher (Go)** berjalan di belakang layar: mengambil data dari banyak sumber secara bersamaan (goroutine), menormalisasi, menghapus duplikat, lalu menyimpan ke database. Setiap sumber adalah *adapter* terpisah dengan jadwalnya sendiri.
-- **web (Laravel)** adalah website untuk pengguna: pencarian dan filter lowongan, akun, alert (pencarian tersimpan), dan tracker lamaran. Setiap pagi scheduler-nya memasukkan pekerjaan ke queue, lalu worker mencocokkan lowongan baru dengan alert dan mengirim satu email ringkasan per pengguna.
+- **fetcher (Go)** berjalan di belakang layar: mengambil data dari banyak sumber secara bersamaan (goroutine, dengan batas paralel), menormalisasi, mendeteksi teknologi yang disebut, menghapus duplikat, lalu menyimpan ke database. Setiap sumber adalah *adapter* terpisah dengan jadwalnya sendiri, dan setiap percobaan dicatat beserta jenis error-nya.
+- **web (Laravel)** adalah website untuk pengguna: pencarian dan filter lowongan, akun, alert (pencarian tersimpan), tracker lamaran, statistik, dan status sumber. Setiap pagi scheduler-nya memasukkan pekerjaan ke queue, lalu worker mencocokkan lowongan baru dengan alert dan mengirim satu email ringkasan per pengguna.
 
 ## Keputusan desain
 
@@ -66,15 +70,16 @@ flowchart LR
 ```
 .
 ├── web/                      # Aplikasi Laravel: website, migration, seeder
-│   ├── app/Models/           # JobListing, Source, JobAlert, JobApplication
+│   ├── app/Models/           # JobListing, Source, Tag, JobAlert, JobApplication
+│   ├── app/Queries/          # Query statistik dan status sumber (agregasi di PostgreSQL)
 │   ├── app/Jobs/, app/Mail/  # Pengiriman email alert lewat queue
 │   └── database/migrations/  # Satu-satunya pemilik skema database
 └── fetcher/                  # Worker Go
     ├── cmd/fetcher/          # Program utama: scheduler, flag -once
     └── internal/
         ├── source/           # Interface adapter + adapter per sumber (remotive, greenhouse, workable)
-        ├── normalize/        # HTML ke teks, gaji, level, lokasi, dedup hash
-        ├── runner/           # Fetch paralel, jadwal per sumber
+        ├── normalize/        # HTML ke teks, gaji, level, lokasi, dedup hash, auto-tagging
+        ├── runner/           # Fetch paralel dengan batas, jadwal per sumber, jenis error, benchmark
         └── store/            # Upsert ke PostgreSQL, penutupan lowongan basi, fetch_logs
 ```
 
@@ -263,5 +268,9 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - Alert sebagai preferensi (pencarian tersimpan), maksimal 10 per pengguna, dijaga Policy
   - Tracker lamaran dengan 5 status dan catatan, penyimpanan idempoten
   - Email ringkasan harian lewat scheduler + queue, tanpa pengiriman ganda, hanya ke email terverifikasi
-- [ ] **Berikutnya (opsional):** adapter Lever, input manual dari admin, docker-compose untuk menjalankan semuanya dengan satu perintah
-- [ ] **Tahap 3:** auto-tagging stack, halaman statistik, health dashboard sumber, benchmark fetch paralel vs berurutan
+- [x] **Tahap 3:** auto-tagging stack, halaman statistik, health dashboard sumber, benchmark fetch paralel vs berurutan
+  - Auto-tagging 45 teknologi di normalizer Go, dengan test untuk nama yang juga kata biasa (Go, Swift, Rails) dan batas 15 tag untuk daftar tempelan
+  - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
+  - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
+  - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
+- [ ] **Berikutnya (opsional):** adapter Lever, input manual dari admin, docker-compose untuk menjalankan semuanya dengan satu perintah, filter lowongan berdasarkan tag, full-text search
