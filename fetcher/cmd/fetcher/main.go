@@ -87,7 +87,7 @@ func run(logger *slog.Logger, once bool) error {
 		"workable": func(board string) (source.Source, error) {
 			return workable.New(httpClient, workable.DefaultBaseURL, userAgent, board)
 		},
-	})
+	}).WithConcurrency(cfg.FetchConcurrency)
 
 	if once {
 		results, err := r.RunOnce(ctx)
@@ -106,7 +106,7 @@ func run(logger *slog.Logger, once bool) error {
 		return nil
 	}
 
-	logger.Info("scheduler started", "database", cfg.DBName, "interval", cfg.FetchInterval)
+	logger.Info("scheduler started", "database", cfg.DBName, "interval", cfg.FetchInterval, "concurrency", cfg.FetchConcurrency)
 	r.Run(ctx, cfg.FetchInterval)
 	logger.Info("shutting down")
 	return nil

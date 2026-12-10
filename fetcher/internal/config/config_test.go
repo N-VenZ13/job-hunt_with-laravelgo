@@ -29,6 +29,20 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.HTTPTimeout != 15*time.Second {
 		t.Errorf("HTTPTimeout = %v, want 15s", cfg.HTTPTimeout)
 	}
+	if cfg.FetchConcurrency != 8 {
+		t.Errorf("FetchConcurrency = %d, want 8", cfg.FetchConcurrency)
+	}
+}
+
+func TestLoadFetchConcurrency(t *testing.T) {
+	for raw, want := range map[string]int{"1": 1, "0": 0, "32": 32} {
+		cfg, err := Load(env(map[string]string{
+			"DB_DATABASE": "jobhunt", "DB_USERNAME": "jobhunt", "FETCH_CONCURRENCY": raw,
+		}))
+		if err != nil || cfg.FetchConcurrency != want {
+			t.Errorf("FETCH_CONCURRENCY=%s: got %d, %v; want %d", raw, cfg.FetchConcurrency, err, want)
+		}
+	}
 }
 
 func TestLoadErrors(t *testing.T) {
@@ -57,6 +71,22 @@ func TestLoadErrors(t *testing.T) {
 				"HTTP_TIMEOUT": "0s",
 			},
 			wantErr: []string{"HTTP_TIMEOUT must be positive"},
+		},
+		{
+			name: "concurrency that is not a number",
+			env: map[string]string{
+				"DB_DATABASE": "jobhunt", "DB_USERNAME": "jobhunt",
+				"FETCH_CONCURRENCY": "lots",
+			},
+			wantErr: []string{"FETCH_CONCURRENCY"},
+		},
+		{
+			name: "negative concurrency",
+			env: map[string]string{
+				"DB_DATABASE": "jobhunt", "DB_USERNAME": "jobhunt",
+				"FETCH_CONCURRENCY": "-1",
+			},
+			wantErr: []string{"FETCH_CONCURRENCY must be 0 or more"},
 		},
 	}
 

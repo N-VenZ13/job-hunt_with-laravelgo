@@ -45,10 +45,11 @@ var ErrNoListings = errors.New("no usable listings")
 type Factory func(board string) (source.Source, error)
 
 type Runner struct {
-	store     Store
-	factories map[string]Factory // keyed by sources.adapter
-	logger    *slog.Logger
-	now       func() time.Time
+	store       Store
+	factories   map[string]Factory // keyed by sources.adapter
+	logger      *slog.Logger
+	now         func() time.Time
+	concurrency int // most sources fetched at once; 0 means no limit
 }
 
 func New(st Store, logger *slog.Logger, factories map[string]Factory) *Runner {
@@ -68,6 +69,13 @@ type Result struct {
 	Duration time.Duration
 	Err      error
 	ErrKind  string // one of the Kind constants, empty on success
+}
+
+// WithConcurrency limits how many sources are fetched at the same time:
+// 1 fetches them one after the other, 0 (the default) has no limit.
+func (r *Runner) WithConcurrency(n int) *Runner {
+	r.concurrency = n
+	return r
 }
 
 // Run fetches once right away and then on every tick until ctx is cancelled.
@@ -125,11 +133,25 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 		due = append(due, task{s.ID, s.Key, src})
 	}
 
+	// A buffered channel as a semaphore: a goroutine puts a token in before
+	// fetching and takes it out when done, so at most cap(slots) fetch at
+	// once and the rest wait their turn. nil means no limit.
+	var slots chan struct{}
+	if r.concurrency > 0 {
+		slots = make(chan struct{}, r.concurrency)
+	}
+
 	// Each goroutine writes only its own slot, so no mutex is needed.
 	results := make([]Result, len(due))
 	var wg sync.WaitGroup
 	for i, t := range due {
-		wg.Go(func() { results[i] = r.runOne(ctx, t.id, t.key, t.src) })
+		wg.Go(func() {
+			if slots != nil {
+				slots <- struct{}{}
+				defer func() { <-slots }()
+			}
+			results[i] = r.runOne(ctx, t.id, t.key, t.src)
+		})
 	}
 	wg.Wait()
 
