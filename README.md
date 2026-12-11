@@ -87,7 +87,7 @@ flowchart LR
 
 ### Kebutuhan
 
-- PHP 8.3+ (dikembangkan dengan PHP 8.4) dengan ekstensi `pdo_pgsql`
+- PHP 8.4+ dengan ekstensi `pdo_pgsql` (dependency Composer menolak versi yang lebih lama). Pastikan `php -v` di terminal menunjukkan 8.4: di Windows, PHP lain di PATH (misalnya bawaan XAMPP) bisa terpilih lebih dulu
 - Composer 2
 - Node.js 22+
 - PostgreSQL (dikembangkan dengan PostgreSQL 18)
@@ -119,6 +119,8 @@ Halaman yang tersedia:
 - `/stats` — **Statistik**: skill paling dicari (bisa dipersempit per kategori), lowongan terbuka per kota, dan lowongan baru per minggu selama 12 minggu terakhir (Senin–Minggu WIB). Semua angka mentah ikut ditampilkan, tanpa library grafik.
 - `/status` — **Status sumber**: untuk setiap sumber, percobaan terakhir, kapan terakhir berhasil, tingkat keberhasilan dan rata-rata durasi 7 hari, jumlah lowongan terbuka, serta jenis error terakhir (tanpa pesan mentah). Sumber aktif yang belum berhasil diambil lebih dari 24 jam ditandai "Tertinggal".
 - Setelah mendaftar, pengguna menerima tautan verifikasi email. Website bisa dipakai tanpa verifikasi, tetapi email alert hanya dikirim ke alamat yang sudah diverifikasi, supaya tidak ada yang menerima email tanpa pernah mendaftar.
+
+`composer run dev` menjalankan server, worker queue, dan Vite sekaligus. Penampil log `php artisan pail` sengaja tidak ikut, karena butuh ekstensi `pcntl` yang tidak ada di PHP Windows; log bisa diikuti dengan `Get-Content storage/logs/laravel.log -Wait` (PowerShell) atau `tail -f storage/logs/laravel.log`. Isi `APP_URL` di `.env` dengan alamat yang dibuka di browser (misalnya `http://127.0.0.1:8000`), karena tautan di email dibuat dari situ.
 
 Di lingkungan lokal `MAIL_MAILER=log`, jadi email (misalnya tautan reset password) tidak benar-benar dikirim, melainkan ditulis ke `storage/logs/laravel.log`.
 
