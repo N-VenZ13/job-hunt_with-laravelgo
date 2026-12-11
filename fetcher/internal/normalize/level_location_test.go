@@ -18,6 +18,7 @@ func TestDetectLevel(t *testing.T) {
 		{"Mid-Level Laravel Developer", "", "mid"},
 		{"Tech Lead", "", "lead"},
 		{"Principal Engineer", "", "lead"},
+		{"Engineering Manager, Unified API", "", "lead"},
 		{"Junior/Mid Fullstack Developer", "", "junior"},
 		{"Backend Developer", "internship", "intern"},
 		{"Backend Developer", "full_time", "unknown"},

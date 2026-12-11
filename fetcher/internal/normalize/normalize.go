@@ -23,10 +23,12 @@ type Job struct {
 	CountryCode string
 	RemoteType  string // remote, hybrid, onsite, unknown
 	Level       string // intern, junior, mid, senior, lead, unknown
-	Salary      Salary
-	Description string // plain text
-	DedupHash   string
-	PostedAt    *time.Time
+	// Minimum years of experience asked for; nil when the text does not say.
+	MinExperienceYears *int
+	Salary             Salary
+	Description        string // plain text
+	DedupHash          string
+	PostedAt           *time.Time
 
 	// job_listing_tags: slugs from the tag dictionary
 	Tags []string
@@ -63,9 +65,18 @@ func Normalize(r source.RawJob) (Job, error) {
 
 	j.City, j.CountryCode = ParseLocation(j.Location)
 	j.RemoteType = RemoteType(r.Remote, j.Title, j.Location)
-	j.Level = DetectLevel(j.Title, r.JobType)
 	j.Salary, _ = ParseSalary(r.Salary)
 	j.Description = HTMLToText(r.DescriptionHTML)
+
+	// The title decides the level when it names one ("Senior ..."); only
+	// otherwise do the years asked for in the description decide.
+	j.Level = DetectLevel(j.Title, r.JobType)
+	if years, ok := DetectExperience(j.Description); ok {
+		j.MinExperienceYears = &years
+		if j.Level == "unknown" {
+			j.Level = LevelFromExperience(years)
+		}
+	}
 	j.DedupHash = DedupHash(j.Title, j.Company)
 	j.Tags = DetectTags(j.Title, j.Description)
 

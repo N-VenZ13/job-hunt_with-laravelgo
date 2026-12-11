@@ -3,6 +3,7 @@ package normalize
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,5 +108,46 @@ func TestNormalizeMissingFields(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "title") || !strings.Contains(err.Error(), "external_id") {
 		t.Errorf("error should name the missing fields, got %q", err)
+	}
+}
+
+func TestNormalizeLevelFromExperience(t *testing.T) {
+	job := func(title, description string) Job {
+		t.Helper()
+		j, err := Normalize(source.RawJob{
+			ExternalID: "1", URL: "https://example.com/1", Title: title, Company: "Acme",
+			DescriptionHTML: "<ul><li>" + description + "</li></ul>",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+	years := func(j Job) string {
+		if j.MinExperienceYears == nil {
+			return "none"
+		}
+		return strconv.Itoa(*j.MinExperienceYears)
+	}
+
+	tests := []struct {
+		title, description, wantLevel, wantYears string
+	}{
+		// The title names no level: the description decides.
+		{"Software Engineer, Trading Desk", "1+ years of professional software engineering experience", "junior", "1"},
+		{"Backend Engineer - Money", "Experience: 2+ years of professional backend engineering", "junior", "2"},
+		{"Integration Engineer", "4+ years in a technical client-facing role", "mid", "4"},
+		{"QA Engineer", "5+ years of hands-on QA experience", "senior", "5"},
+		// The title wins, but the years are still kept for display.
+		{"Senior Security Engineer", "with at least 3 years focused on cloud security", "senior", "3"},
+		{"Software Engineer Intern", "Fresh graduates welcome", "intern", "0"},
+		// Nothing said anywhere.
+		{"Software Engineer", "Build payment services.", "unknown", "none"},
+	}
+	for _, tt := range tests {
+		j := job(tt.title, tt.description)
+		if j.Level != tt.wantLevel || years(j) != tt.wantYears {
+			t.Errorf("%q: level %q, years %s; want %q, %s", tt.title, j.Level, years(j), tt.wantLevel, tt.wantYears)
+		}
 	}
 }
