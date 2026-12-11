@@ -50,6 +50,7 @@ class JobListing extends Model
         return [
             'salary_min' => 'integer',
             'salary_max' => 'integer',
+            'min_experience_years' => 'integer',
             'posted_at' => 'immutable_datetime',
             'first_seen_at' => 'immutable_datetime',
             'last_seen_at' => 'immutable_datetime',
@@ -202,6 +203,19 @@ class JobListing extends Model
             $period = self::SALARY_PERIODS[$this->salary_period] ?? null;
 
             return $period ? "{$label} / {$period}" : $label;
+        });
+    }
+
+    /**
+     * For example "Min. 2 thn pengalaman", or null when the listing does
+     * not say. Read by the fetcher from the description.
+     */
+    protected function experienceLabel(): Attribute
+    {
+        return Attribute::get(fn (): ?string => match (true) {
+            $this->min_experience_years === null => null,
+            $this->min_experience_years === 0 => 'Terbuka untuk fresh graduate',
+            default => "Min. {$this->min_experience_years} thn pengalaman",
         });
     }
 

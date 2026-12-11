@@ -6,6 +6,9 @@
     @isset(\App\Models\JobListing::LEVELS[$job->level])
         <span class="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">{{ \App\Models\JobListing::LEVELS[$job->level] }}</span>
     @endisset
+    @if ($job->experience_label)
+        <span class="rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700">{{ $job->experience_label }}</span>
+    @endif
     @if ($job->salary_label)
         <span class="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">{{ $job->salary_label }}</span>
     @endif
