@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -324,5 +325,50 @@ func TestActiveSources(t *testing.T) {
 	}
 	if srcs[0].LastAttemptAt == nil || !srcs[0].LastAttemptAt.Equal(at(3)) || srcs[0].LastFetchedAt != nil {
 		t.Errorf("after two failed attempts: %+v, want LastAttemptAt = %v and no LastFetchedAt", srcs[0], at(3))
+	}
+}
+
+func TestSaveFetchRecomputesDerivedFields(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	years := func(n int) *int { return &n }
+
+	save := func(hour int, level string, minYears *int, description string) {
+		t.Helper()
+		j := job("1", "Software Engineer", "Acme")
+		j.Level, j.MinExperienceYears, j.Description = level, minYears, description
+		if _, err := f.store.SaveFetch(ctx, f.srcA, at(hour), []normalize.Job{j}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored := func() (level, years, description string) {
+		t.Helper()
+		var minYears *int
+		if err := f.pool.QueryRow(ctx, `SELECT level, min_experience_years, description FROM job_listings`).Scan(&level, &minYears, &description); err != nil {
+			t.Fatal(err)
+		}
+		years = "NULL"
+		if minYears != nil {
+			years = fmt.Sprint(*minYears)
+		}
+		return level, years, description
+	}
+
+	save(1, "unknown", nil, "First text")
+	if level, y, _ := stored(); level != "unknown" || y != "NULL" {
+		t.Fatalf("first save: %s, %s", level, y)
+	}
+
+	// A fixed rule reads the same listing differently: the derived fields
+	// follow, also from a known value to another one...
+	save(2, "junior", years(2), "Second text")
+	save(3, "lead", years(7), "Third text")
+	level, y, description := stored()
+	if level != "lead" || y != "7" {
+		t.Errorf("derived fields not recomputed: %s, %s", level, y)
+	}
+	// ...while the text from the source stays as first seen.
+	if description != "First text" {
+		t.Errorf("description = %q, want the first-seen text", description)
 	}
 }

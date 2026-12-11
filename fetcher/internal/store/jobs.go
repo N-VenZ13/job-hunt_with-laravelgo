@@ -69,13 +69,19 @@ const upsertListing = `
 INSERT INTO job_listings (
 	title, company, location, city, country_code, remote_type, level,
 	salary_min, salary_max, salary_currency, salary_period, description,
-	dedup_hash, posted_at, first_seen_at, last_seen_at, created_at, updated_at
+	dedup_hash, posted_at, first_seen_at, last_seen_at, min_experience_years,
+	created_at, updated_at
 ) VALUES (
-	$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, now(), now()
+	$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16, now(), now()
 )
 ON CONFLICT (dedup_hash) DO UPDATE SET
 	last_seen_at = GREATEST(job_listings.last_seen_at, EXCLUDED.last_seen_at),
 	closed_at    = NULL,
+	-- The source's own text stays as first seen, but what the normalizer
+	-- derives from it is recomputed on every save (like the tags), so a
+	-- fixed or improved rule also corrects listings saved before.
+	level                = EXCLUDED.level,
+	min_experience_years = EXCLUDED.min_experience_years,
 	updated_at   = now()
 RETURNING id, (xmax = 0) AS inserted`
 
@@ -143,7 +149,7 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 			j.Title, j.Company, nullIfEmpty(j.Location), nullIfEmpty(j.City), nullIfEmpty(j.CountryCode),
 			j.RemoteType, j.Level,
 			j.Salary.Min, j.Salary.Max, nullIfEmpty(j.Salary.Currency), nullIfEmpty(j.Salary.Period),
-			nullIfEmpty(j.Description), j.DedupHash, j.PostedAt, startedAt,
+			nullIfEmpty(j.Description), j.DedupHash, j.PostedAt, startedAt, j.MinExperienceYears,
 		).Scan(&listingID, &inserted)
 		if err != nil {
 			return SaveResult{}, fmt.Errorf("upsert listing %q (external id %s): %w", j.Title, j.ExternalID, err)
