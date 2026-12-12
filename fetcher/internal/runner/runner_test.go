@@ -378,3 +378,19 @@ func TestRunOnceRespectsTheConcurrencyLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestRunOnceUsesTheSourceNameWhenTheAPINamesNoCompany(t *testing.T) {
+	unnamed := raw("1")
+	unnamed.Company = ""
+	named := raw("2") // "Acme", as the API sent it
+	src := &fakeSource{key: "a", every: time.Hour, fetch: returns(unnamed, named)}
+	st := &fakeStore{sources: []store.Source{{ID: 1, Key: "a", Name: "GoTo Group"}}}
+
+	if _, err := newRunner(st, src).RunOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	saved := st.saved[1]
+	if len(saved) != 2 || saved[0].Company != "GoTo Group" || saved[1].Company != "Acme" {
+		t.Errorf("companies = %q, %q; want the source name only where the API had none", saved[0].Company, saved[1].Company)
+	}
+}

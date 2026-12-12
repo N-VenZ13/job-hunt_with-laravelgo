@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -104,9 +105,10 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 	}
 
 	type task struct {
-		id  int64
-		key string
-		src source.Source
+		id   int64
+		key  string
+		name string
+		src  source.Source
 	}
 	var due []task
 	now := r.now()
@@ -130,7 +132,7 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 				continue
 			}
 		}
-		due = append(due, task{s.ID, s.Key, src})
+		due = append(due, task{s.ID, s.Key, s.Name, src})
 	}
 
 	// A buffered channel as a semaphore: a goroutine puts a token in before
@@ -150,7 +152,7 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 				slots <- struct{}{}
 				defer func() { <-slots }()
 			}
-			results[i] = r.runOne(ctx, t.id, t.key, t.src)
+			results[i] = r.runOne(ctx, t.id, t.key, t.name, t.src)
 		})
 	}
 	wg.Wait()
@@ -165,7 +167,7 @@ func (r *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 	return results, nil
 }
 
-func (r *Runner) runOne(ctx context.Context, sourceID int64, key string, src source.Source) (res Result) {
+func (r *Runner) runOne(ctx context.Context, sourceID int64, key, name string, src source.Source) (res Result) {
 	res.Key = key
 	startedAt := r.now()
 
@@ -189,6 +191,11 @@ func (r *Runner) runOne(ctx context.Context, sourceID int64, key string, src sou
 
 	jobs := make([]normalize.Job, 0, len(raw))
 	for _, rj := range raw {
+		// Some APIs (Lever) do not name the company: the source's own name
+		// from the sources table stands in, since one source is one company.
+		if strings.TrimSpace(rj.Company) == "" {
+			rj.Company = name
+		}
 		j, err := normalize.Normalize(rj)
 		if err != nil {
 			res.Skipped++

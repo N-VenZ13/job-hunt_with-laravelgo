@@ -1,0 +1,54 @@
+[
+ {
+  "id": "7a38f1fd-4450-4a83-a2be-55c4c5708513",
+  "text": "Software Engineer (Backend) - Growth Platform",
+  "categories": {"commitment": "Permanent", "department": "Engineering", "location": "Jakarta", "team": "-", "allLocations": ["Jakarta"]},
+  "country": "ID",
+  "workplaceType": "onsite",
+  "createdAt": 1785827515972,
+  "description": "<div><strong>About the Role</strong><br>Build the services behind GoPay growth.</div>",
+  "descriptionPlain": "About the Role\nBuild the services behind GoPay growth.",
+  "lists": [
+   {"text": "What you will do", "content": "<li>Design APIs in Go</li><li>Own PostgreSQL schemas</li>"},
+   {"text": "What you will need", "content": "<li>At least 2 years of backend engineering experience</li>"},
+   {"text": "Empty list", "content": ""}
+  ],
+  "additional": "<div>About the Team: we also run Kafka, Kubernetes and Terraform.</div>",
+  "hostedUrl": "https://jobs.lever.co/GoToGroup/7a38f1fd-4450-4a83-a2be-55c4c5708513",
+  "applyUrl": "https://jobs.lever.co/GoToGroup/7a38f1fd-4450-4a83-a2be-55c4c5708513/apply"
+ },
+ {
+  "id": "b47fb4ea-2ac6-4c63-b7e9-46f6bb6dde7e",
+  "text": "Business Lead, POS",
+  "categories": {"commitment": "Permanent", "department": "FinTech - Corporate", "location": "Jakarta", "team": "-", "allLocations": ["Jakarta"]},
+  "country": "ID",
+  "workplaceType": "onsite",
+  "createdAt": 1785827515972,
+  "description": "<div>Lead POS partnerships.</div>",
+  "lists": [],
+  "hostedUrl": "https://jobs.lever.co/GoToGroup/b47fb4ea-2ac6-4c63-b7e9-46f6bb6dde7e"
+ },
+ {
+  "id": "c0ffee00-0000-4000-8000-000000000001",
+  "text": "Data Scientist Intern - KYC",
+  "categories": {"commitment": "Internship", "department": "Data", "location": "Singapore", "team": "Risk", "allLocations": ["Singapore", "Jakarta"]},
+  "country": "SG",
+  "workplaceType": "hybrid",
+  "createdAt": 1786000000000,
+  "description": "<p>Model fraud risk with Python.</p>",
+  "lists": [],
+  "hostedUrl": "https://jobs.lever.co/GoToGroup/c0ffee00-0000-4000-8000-000000000001"
+ },
+ {
+  "id": "c0ffee00-0000-4000-8000-000000000002",
+  "text": "Site Reliability Engineer",
+  "categories": {"commitment": "Permanent", "location": "", "allLocations": []},
+  "country": "ID",
+  "workplaceType": "remote",
+  "createdAt": 1786000000000,
+  "description": "<p>Keep things running.</p>",
+  "hostedUrl": "https://jobs.lever.co/GoToGroup/c0ffee00-0000-4000-8000-000000000002"
+ },
+ {"id": 12345, "text": ["not", "a", "string"]},
+ {"id": "no-url", "text": "Backend Engineer", "categories": {"location": "Jakarta"}}
+]
