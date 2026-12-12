@@ -13,6 +13,7 @@ class SourceSeeder extends Seeder
      * with a real request before adding it:
      *   greenhouse: https://boards-api.greenhouse.io/v1/boards/{board}/jobs
      *   workable:   https://www.workable.com/api/accounts/{board}
+     *   smartrecruiters: https://api.smartrecruiters.com/v1/companies/{board}/postings
      *
      * Upsert keeps this safe to run again, and leaves is_active and
      * last_fetched_at alone so an admin's changes survive a re-seed.
@@ -82,6 +83,71 @@ class SourceSeeder extends Seeder
                 'adapter' => 'workable',
                 'board' => 'amartha',
                 'base_url' => 'https://apply.workable.com/amartha',
+                'allow_email' => true,
+            ],
+            [
+                // Fintech lender (Modalku in Indonesia); its board also lists
+                // roles in Singapore, Malaysia and Thailand.
+                'key' => 'workable-fundingsocieties',
+                'name' => 'Funding Societies | Modalku',
+                'type' => 'ats',
+                'adapter' => 'workable',
+                'board' => 'fundingsocieties',
+                'base_url' => 'https://apply.workable.com/fundingsocieties',
+                'allow_email' => true,
+            ],
+            [
+                'key' => 'smartrecruiters-cermaticom',
+                'name' => 'Cermati',
+                'type' => 'ats',
+                'adapter' => 'smartrecruiters',
+                'board' => 'cermaticom',
+                'base_url' => 'https://jobs.smartrecruiters.com/Cermati',
+                'allow_email' => true,
+            ],
+            [
+                'key' => 'smartrecruiters-alodokter',
+                'name' => 'Alodokter',
+                'type' => 'ats',
+                'adapter' => 'smartrecruiters',
+                'board' => 'alodokter',
+                'base_url' => 'https://jobs.smartrecruiters.com/Alodokter',
+                'allow_email' => true,
+            ],
+            [
+                'key' => 'smartrecruiters-bukuwarung',
+                'name' => 'BukuWarung',
+                'type' => 'ats',
+                'adapter' => 'smartrecruiters',
+                'board' => 'bukuwarung',
+                'base_url' => 'https://jobs.smartrecruiters.com/BukuWarung',
+                'allow_email' => true,
+            ],
+            [
+                'key' => 'smartrecruiters-stockbit',
+                'name' => 'Stockbit',
+                'type' => 'ats',
+                'adapter' => 'smartrecruiters',
+                'board' => 'stockbit',
+                'base_url' => 'https://jobs.smartrecruiters.com/Stockbit',
+                'allow_email' => true,
+            ],
+            [
+                'key' => 'smartrecruiters-julo',
+                'name' => 'JULO',
+                'type' => 'ats',
+                'adapter' => 'smartrecruiters',
+                'board' => 'julo',
+                'base_url' => 'https://jobs.smartrecruiters.com/Julo',
+                'allow_email' => true,
+            ],
+            [
+                'key' => 'smartrecruiters-dekoruma',
+                'name' => 'Dekoruma',
+                'type' => 'ats',
+                'adapter' => 'smartrecruiters',
+                'board' => 'dekoruma',
+                'base_url' => 'https://jobs.smartrecruiters.com/Dekoruma',
                 'allow_email' => true,
             ],
         ];
