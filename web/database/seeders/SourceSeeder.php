@@ -14,6 +14,7 @@ class SourceSeeder extends Seeder
      *   greenhouse: https://boards-api.greenhouse.io/v1/boards/{board}/jobs
      *   workable:   https://www.workable.com/api/accounts/{board}
      *   smartrecruiters: https://api.smartrecruiters.com/v1/companies/{board}/postings
+     *   lever:      https://api.lever.co/v0/postings/{board}?mode=json (case-sensitive)
      *
      * Upsert keeps this safe to run again, and leaves is_active and
      * last_fetched_at alone so an admin's changes survive a re-seed.
@@ -148,6 +149,16 @@ class SourceSeeder extends Seeder
                 'adapter' => 'smartrecruiters',
                 'board' => 'dekoruma',
                 'base_url' => 'https://jobs.smartrecruiters.com/Dekoruma',
+                'allow_email' => true,
+            ],
+            [
+                // Lever's API has no company name; the fetcher uses this name.
+                'key' => 'lever-gotogroup',
+                'name' => 'GoTo Group',
+                'type' => 'ats',
+                'adapter' => 'lever',
+                'board' => 'GoToGroup',
+                'base_url' => 'https://jobs.lever.co/GoToGroup',
                 'allow_email' => true,
             ],
         ];
