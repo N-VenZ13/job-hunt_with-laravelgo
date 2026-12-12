@@ -308,7 +308,7 @@ func TestActiveSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(srcs) != 1 || srcs[0].Key != "source-a" || srcs[0].Adapter != "greenhouse" || srcs[0].Board != "source-a" ||
+	if len(srcs) != 1 || srcs[0].Key != "source-a" || srcs[0].Name != "source-a" || srcs[0].Adapter != "greenhouse" || srcs[0].Board != "source-a" ||
 		srcs[0].LastFetchedAt != nil || srcs[0].LastAttemptAt != nil {
 		t.Fatalf("ActiveSources = %+v, want only source-a, never tried", srcs)
 	}
