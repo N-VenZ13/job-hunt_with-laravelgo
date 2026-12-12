@@ -1,0 +1,14 @@
+{
+ "id": "744000000000002",
+ "name": "Backend Engineer (Go)",
+ "company": {"identifier": "Alodokter", "name": "Alodokter"},
+ "releasedDate": "2026-12-05T09:30:00.000Z",
+ "location": {"city": "Jakarta", "country": "id", "remote": false, "hybrid": true, "fullLocation": "Jakarta, Indonesia"},
+ "typeOfEmployment": {"id": "permanent", "label": "Full-time"},
+ "jobAd": {
+  "sections": {
+   "jobDescription": {"title": "Job Description", "text": "<p>Build services in Go and PostgreSQL.</p>"},
+   "qualifications": {"title": "Qualifications", "text": "<ul><li>2+ years of backend engineering experience</li></ul>"}
+  }
+ }
+}

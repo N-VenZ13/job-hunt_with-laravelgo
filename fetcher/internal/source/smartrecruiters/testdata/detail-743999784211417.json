@@ -1,0 +1,19 @@
+{
+ "id": "743999784211417",
+ "name": "Android Engineer - Freshgraduate",
+ "company": {"identifier": "Alodokter", "name": "Alodokter"},
+ "releasedDate": "2021-11-04T07:26:05.000Z",
+ "location": {"city": "Kecamatan Setiabudi", "region": "Daerah Khusus Ibukota Jakarta", "country": "id", "remote": false, "hybrid": false, "fullLocation": "Kecamatan Setiabudi, Daerah Khusus Ibukota Jakarta, Indonesia"},
+ "function": {"id": "engineering", "label": "Engineering"},
+ "typeOfEmployment": {"id": "permanent", "label": "Full-time"},
+ "postingUrl": "https://jobs.smartrecruiters.com/Alodokter/743999784211417-android-engineer-freshgraduate",
+ "applyUrl": "https://jobs.smartrecruiters.com/Alodokter/743999784211417-android-engineer-freshgraduate?oga=true",
+ "jobAd": {
+  "sections": {
+   "companyDescription": {"title": "Company Description", "text": "<p>Alodokter is the #1 digital health company in Indonesia. We use Kafka and Kubernetes everywhere.</p>"},
+   "jobDescription": {"title": "Job Description", "text": "<ul><li>Produce fully functional Android applications writing clean code</li><li>Work with Kotlin</li></ul>"},
+   "qualifications": {"title": "Qualifications", "text": "<ul><li>Degree in Informatics or Computer Science</li><li>Fresh graduates are welcome</li></ul>"},
+   "additionalInformation": {"title": "Additional Information", "text": ""}
+  }
+ }
+}

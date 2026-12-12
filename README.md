@@ -77,7 +77,7 @@ flowchart LR
 └── fetcher/                  # Worker Go
     ├── cmd/fetcher/          # Program utama: scheduler, flag -once
     └── internal/
-        ├── source/           # Interface adapter + adapter per sumber (remotive, greenhouse, workable)
+        ├── source/           # Interface adapter + adapter per sumber (remotive, greenhouse, workable, smartrecruiters)
         ├── normalize/        # HTML ke teks, gaji, level, lokasi, dedup hash, auto-tagging
         ├── runner/           # Fetch paralel dengan batas, jadwal per sumber, jenis error, benchmark
         └── store/            # Upsert ke PostgreSQL, penutupan lowongan basi, fetch_logs
@@ -239,16 +239,17 @@ Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publ
 | [Remotive](https://remotive.com) | API publik `remotive.com/api/remote-jobs` | Maks. 4× sehari (interval 6 jam) | Menautkan ke URL Remotive dan menyebut Remotive sebagai sumber; lowongan tidak ditampilkan di balik pendaftaran/email; data API tertunda 24 jam; **tidak diikutkan di email alert** (lihat catatan di bawah) |
 | Halaman karier perusahaan di [Greenhouse](https://docs.greenhouse.io/job-board.html) | Job Board API publik `boards-api.greenhouse.io/v1/boards/{board}/jobs` | Maks. 4× sehari per perusahaan | Dokumentasi tidak mencantumkan batas angka ("may be rate limited") maupun ketentuan pemakaian untuk endpoint baca; frekuensi sengaja dibuat rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
 | Halaman karier perusahaan di [Workable](https://help.workable.com/hc/en-us/articles/115012771647) | Endpoint publik yang didokumentasikan `www.workable.com/api/accounts/{akun}` (dialihkan ke `apply.workable.com/api/v1/widget/accounts/{akun}`) | Maks. 4× sehari per perusahaan | Dokumentasi menyebutnya untuk membuat halaman karier; tidak ada batas angka, dan ketentuan Workable tidak mengatur pihak ketiga; frekuensi rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
+| Halaman karier perusahaan di [SmartRecruiters](https://developers.smartrecruiters.com/docs/posting-api) | Posting API publik `api.smartrecruiters.com/v1/companies/{perusahaan}/postings` (daftar, 100 per halaman) dan detail per lowongan; tanpa API key untuk posting publik | Maks. 4× sehari per perusahaan; detail hanya diambil untuk lowongan IT, dengan jeda antar-request (batas resmi 10 request/detik) | Dokumentasi ditujukan untuk situs karier perusahaan sendiri dan tidak membahas pemakaian pihak ketiga, jadi diperlakukan seperti Greenhouse: hanya ringkasan deskripsi dan tautan ke halaman asli |
 
 Hanya kategori terkait IT yang diambil dari Remotive. Dari halaman karier perusahaan, yang diambil hanya posisi IT berdasarkan judulnya (developer, engineer, data, QA, DevOps/SRE, dan sejenisnya), karena satu board berisi semua divisi.
 
-Satu adapter Greenhouse atau Workable melayani banyak perusahaan. Kolom `adapter` di tabel `sources` menentukan kode mana yang membaca sumber itu, dan kolom `board` menentukan perusahaannya. Menambah perusahaan yang memakai Greenhouse atau Workable cukup dengan menambah baris di `SourceSeeder` (atau tabel `sources`), tanpa mengubah kode Go. Cek dulu board-nya dengan request nyata ke endpoint di atas.
+Satu adapter Greenhouse, Workable, atau SmartRecruiters melayani banyak perusahaan. Kolom `adapter` di tabel `sources` menentukan kode mana yang membaca sumber itu, dan kolom `board` menentukan perusahaannya. Menambah perusahaan yang memakai Greenhouse atau Workable cukup dengan menambah baris di `SourceSeeder` (atau tabel `sources`), tanpa mengubah kode Go. Cek dulu board-nya dengan request nyata ke endpoint di atas.
 
 **Catatan Remotive.** Halaman API Remotive mengundang pemakaian data, tetapi [Terms of Use](https://remotive.com/terms-of-use) situsnya melarang akses otomatis dan meneruskan konten lewat email. Karena itu lowongan yang hanya berasal dari Remotive tidak pernah dikirim lewat email alert (`allow_email = false`), dan **izin tertulis dari Remotive perlu diminta sebelum website ini dipublikasikan**.
 
 Email alert hanya berisi judul, perusahaan, lokasi, dan tautan ke halaman lowongan, tanpa deskripsi.
 
-Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techconnect.id, dan Amartha (Workable). Techconnect.id adalah agensi penyalur tenaga kerja, jadi lowongannya untuk perusahaan klien.
+Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techconnect.id, Amartha, dan Funding Societies | Modalku (Workable); Cermati, Alodokter, BukuWarung, Stockbit, JULO, dan Dekoruma (SmartRecruiters). Techconnect.id adalah agensi penyalur tenaga kerja, jadi lowongannya untuk perusahaan klien. Papan Funding Societies juga memuat lowongan di Singapura, Malaysia, dan Thailand.
 
 ## Batasan
 
