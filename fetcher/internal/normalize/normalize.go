@@ -77,6 +77,11 @@ func Normalize(r source.RawJob) (Job, error) {
 			j.Level = LevelFromExperience(years)
 		}
 	}
+	// The source's own label comes last: aggregators often assign it
+	// automatically, so what the employer wrote is the better evidence.
+	if j.Level == "unknown" {
+		j.Level = DetectLevel(r.Level, "")
+	}
 	j.DedupHash = DedupHash(j.Title, j.Company)
 	j.Tags = DetectTags(j.Title, j.Description)
 
