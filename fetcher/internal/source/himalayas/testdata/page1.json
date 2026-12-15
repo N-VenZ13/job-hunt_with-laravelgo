@@ -1,0 +1,65 @@
+{
+  "comments": "Invented listings in the shape of the real search response.",
+  "updatedAt": 1797285896,
+  "offset": 0,
+  "limit": 20,
+  "totalCount": 99,
+  "jobs": [
+    {
+      "title": "Junior Backend Engineer",
+      "excerpt": "Build the ordering service.",
+      "companyName": "Contoh Teknologi",
+      "companySlug": "contoh-teknologi",
+      "employmentType": "Full Time",
+      "minSalary": 420,
+      "maxSalary": 600,
+      "salaryPeriod": "monthly",
+      "currency": "AUD",
+      "seniority": ["Entry-level"],
+      "locationRestrictions": [],
+      "timezoneRestrictions": [7, 8],
+      "categories": ["Backend-Developer"],
+      "parentCategories": ["Developer"],
+      "description": "<p>Build the ordering service in Go and PostgreSQL.</p>",
+      "pubDate": 1796167736,
+      "expiryDate": 1801351736,
+      "applicationLink": "https://himalayas.app/companies/contoh-teknologi/jobs/junior-backend-engineer?utm_source=api",
+      "guid": "https://himalayas.app/companies/contoh-teknologi/jobs/junior-backend-engineer"
+    },
+    {
+      "title": "Technical Support Engineer",
+      "companyName": "Example Cloud",
+      "employmentType": "Contractor",
+      "minSalary": null,
+      "maxSalary": null,
+      "salaryPeriod": "annual",
+      "currency": null,
+      "seniority": ["Entry-level"],
+      "locationRestrictions": ["Australia", "Bangladesh", "India", "Indonesia", "Malaysia", "Singapore", "Thailand"],
+      "categories": ["Technical-Support-Engineer"],
+      "description": "<p>Help customers with Linux servers.</p>",
+      "pubDate": 1796167736,
+      "expiryDate": 1801351736,
+      "applicationLink": "https://himalayas.app/companies/example-cloud/jobs/support?utm_source=api",
+      "guid": "https://himalayas.app/companies/example-cloud/jobs/support"
+    },
+    {
+      "title": "Sales Representative",
+      "companyName": "Example Cloud",
+      "seniority": ["Entry-level"],
+      "locationRestrictions": ["Indonesia"],
+      "applicationLink": "https://himalayas.app/companies/example-cloud/jobs/sales?utm_source=api",
+      "guid": "https://himalayas.app/companies/example-cloud/jobs/sales"
+    },
+    {
+      "title": "Junior QA Engineer (already expired)",
+      "companyName": "Example Cloud",
+      "seniority": ["Entry-level"],
+      "locationRestrictions": ["Indonesia"],
+      "expiryDate": 1796000000,
+      "applicationLink": "https://himalayas.app/companies/example-cloud/jobs/old-qa?utm_source=api",
+      "guid": "https://himalayas.app/companies/example-cloud/jobs/old-qa"
+    },
+    { "title": 42, "guid": "malformed" }
+  ]
+}

@@ -23,6 +23,12 @@ func TestParseSalary(t *testing.T) {
 		{"£45,000 p.a.", true, 45_000, 45_000, "GBP", "year"},
 		{"S$5,000 - 7,000 monthly", true, 5_000, 7_000, "SGD", "month"},
 
+		// Formats built by the Himalayas adapter.
+		{"AUD 420.00 - 600.00 monthly", true, 420, 600, "AUD", "month"},
+		{"A$90k - A$110k", true, 90_000, 110_000, "AUD", "year"},
+		{"INR 3500000.00 - 7000000.00 annual", true, 3_500_000, 7_000_000, "INR", "year"},
+		{"PHP 40000.00 monthly", true, 40_000, 40_000, "PHP", "month"},
+
 		// Indonesian formats.
 		{"Rp 8.000.000 - 12.000.000 / bulan", true, 8_000_000, 12_000_000, "IDR", "month"},
 		{"IDR 6jt - 9jt", true, 6_000_000, 9_000_000, "IDR", ""},

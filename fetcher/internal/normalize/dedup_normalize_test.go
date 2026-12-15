@@ -151,3 +151,29 @@ func TestNormalizeLevelFromExperience(t *testing.T) {
 		}
 	}
 }
+
+// The source's label only fills the gap when the title and the text are silent.
+func TestNormalizeLevelFromSourceLabel(t *testing.T) {
+	tests := []struct {
+		title, description, label, want string
+	}{
+		{"Technical Support Engineer", "Help customers.", "Entry-level", "junior"},
+		{"Technical Support Engineer", "Help customers.", "Entry-level, Mid-level", "junior"},
+		{"Technical Support Engineer", "Help customers.", "Manager", "lead"},
+		{"Technical Support Engineer", "At least 5+ years of experience", "Entry-level", "senior"},
+		{"Senior Support Engineer", "Help customers.", "Entry-level", "senior"},
+		{"Technical Support Engineer", "Help customers.", "", "unknown"},
+	}
+	for _, tt := range tests {
+		j, err := Normalize(source.RawJob{
+			ExternalID: "1", URL: "https://example.com/1", Title: tt.title, Company: "Acme",
+			DescriptionHTML: "<p>" + tt.description + "</p>", Level: tt.label,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j.Level != tt.want {
+			t.Errorf("%q, %q, label %q: level %q, want %q", tt.title, tt.description, tt.label, j.Level, tt.want)
+		}
+	}
+}

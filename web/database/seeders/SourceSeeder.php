@@ -22,9 +22,11 @@ class SourceSeeder extends Seeder
      * `allow_email` says whether listings may go out in alert emails. Remotive
      * is off: its API page invites reuse, but remotive.com/terms-of-use
      * forbids automated access and forwarding by email, so written permission
-     * is needed first. The Greenhouse and Workable public APIs state no reuse
-     * terms; emails carry only title, company, location and a link, never
-     * the description, which keeps the original posting the place to read it.
+     * is needed first. Himalayas is off too: its API terms allow showing jobs
+     * "only on sites and apps you operate" and do not mention email.
+     * The Greenhouse and Workable public APIs state no reuse terms; emails
+     * carry only title, company, location and a link, never the description,
+     * which keeps the original posting the place to read it.
      */
     public function run(): void
     {
@@ -38,6 +40,16 @@ class SourceSeeder extends Seeder
                 'adapter' => 'remotive',
                 'board' => null,
                 'base_url' => 'https://remotive.com',
+                'allow_email' => false,
+            ],
+            [
+                // Only entry-level jobs open to Indonesia; the filter is in the adapter.
+                'key' => 'himalayas',
+                'name' => 'Himalayas',
+                'type' => 'api',
+                'adapter' => 'himalayas',
+                'board' => null,
+                'base_url' => 'https://himalayas.app',
                 'allow_email' => false,
             ],
             [

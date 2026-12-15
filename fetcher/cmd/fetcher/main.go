@@ -20,6 +20,7 @@ import (
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/runner"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/greenhouse"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/himalayas"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/lever"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/remotive"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/smartrecruiters"
@@ -82,6 +83,9 @@ func run(logger *slog.Logger, once bool) error {
 	r := runner.New(st, logger, map[string]runner.Factory{
 		"remotive": func(string) (source.Source, error) {
 			return remotive.New(httpClient, remotive.DefaultBaseURL, userAgent), nil
+		},
+		"himalayas": func(string) (source.Source, error) {
+			return himalayas.New(httpClient, himalayas.DefaultBaseURL, userAgent), nil
 		},
 		"greenhouse": func(board string) (source.Source, error) {
 			return greenhouse.New(httpClient, greenhouse.DefaultBaseURL, userAgent, board)

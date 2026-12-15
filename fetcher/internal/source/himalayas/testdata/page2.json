@@ -1,0 +1,30 @@
+{
+  "totalCount": 99,
+  "jobs": [
+    {
+      "title": "Technical Support Engineer",
+      "companyName": "Example Cloud",
+      "seniority": ["Entry-level"],
+      "locationRestrictions": ["Indonesia"],
+      "applicationLink": "https://himalayas.app/companies/example-cloud/jobs/support?utm_source=api",
+      "guid": "https://himalayas.app/companies/example-cloud/jobs/support"
+    },
+    {
+      "title": "Mobile Developer",
+      "companyName": "Contoh Teknologi",
+      "employmentType": "Intern",
+      "minSalary": 300,
+      "maxSalary": 400,
+      "salaryPeriod": "weekly",
+      "currency": "USD",
+      "seniority": ["Entry-level"],
+      "locationRestrictions": ["Indonesia", "Philippines"],
+      "categories": ["Mobile-Developer"],
+      "description": "<p>Help build our Flutter app.</p>",
+      "pubDate": 1796167736,
+      "expiryDate": 1801351736,
+      "applicationLink": "https://himalayas.app/companies/contoh-teknologi/jobs/mobile-intern?utm_source=api",
+      "guid": "https://himalayas.app/companies/contoh-teknologi/jobs/mobile-intern"
+    }
+  ]
+}

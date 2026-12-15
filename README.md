@@ -13,9 +13,9 @@ Project ini terdiri dari dua aplikasi yang berbagi satu database PostgreSQL. Gar
 ```mermaid
 flowchart LR
     subgraph Sumber["Sumber terbuka"]
-        A1[Remotive API]
-        A2[Halaman karier perusahaan<br/>Greenhouse, Workable]
-        A3[Lever, input manual]
+        A1[API lowongan remote<br/>Remotive, Himalayas]
+        A2[Halaman karier perusahaan<br/>Greenhouse, Workable,<br/>SmartRecruiters, Lever]
+        A3[Input manual]
     end
     subgraph Go["fetcher (Go)"]
         S[Scheduler] --> F[Fetcher paralel<br/>maks. 8 goroutine sekaligus]
@@ -77,7 +77,7 @@ flowchart LR
 └── fetcher/                  # Worker Go
     ├── cmd/fetcher/          # Program utama: scheduler, flag -once
     └── internal/
-        ├── source/           # Interface adapter + adapter per sumber (remotive, greenhouse, workable, smartrecruiters, lever)
+        ├── source/           # Interface adapter + adapter per sumber (remotive, himalayas, greenhouse, workable, smartrecruiters, lever)
         ├── normalize/        # HTML ke teks, gaji, level, lokasi, dedup hash, auto-tagging
         ├── runner/           # Fetch paralel dengan batas, jadwal per sumber, jenis error, benchmark
         └── store/            # Upsert ke PostgreSQL, penutupan lowongan basi, fetch_logs
@@ -237,12 +237,13 @@ Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publ
 | Sumber | Akses | Frekuensi | Ketentuan yang diikuti |
 |---|---|---|---|
 | [Remotive](https://remotive.com) | API publik `remotive.com/api/remote-jobs` | Maks. 4× sehari (interval 6 jam) | Menautkan ke URL Remotive dan menyebut Remotive sebagai sumber; lowongan tidak ditampilkan di balik pendaftaran/email; data API tertunda 24 jam; **tidak diikutkan di email alert** (lihat catatan di bawah) |
+| [Himalayas](https://himalayas.app/api) | API pencarian publik `himalayas.app/jobs/api/search`, hanya lowongan entry-level yang terbuka untuk Indonesia; tanpa API key | Maks. 4× sehari, sekitar 7 request per fetch dengan jeda 1,5 detik | [Ketentuan API](https://himalayas.app/terms#api) (pasal 113) mengizinkan lowongan ditampilkan di papan lowongan sendiri: tautan lamar memakai `applicationLink` tanpa diubah, Himalayas disebut sebagai sumber dengan tautan, lowongan tidak diteruskan ke pihak lain (termasuk lewat feed atau data terstruktur `JobPosting`), dan lowongan kedaluwarsa ditutup; **tidak diikutkan di email alert** karena ketentuannya tidak membahas email |
 | Halaman karier perusahaan di [Greenhouse](https://docs.greenhouse.io/job-board.html) | Job Board API publik `boards-api.greenhouse.io/v1/boards/{board}/jobs` | Maks. 4× sehari per perusahaan | Dokumentasi tidak mencantumkan batas angka ("may be rate limited") maupun ketentuan pemakaian untuk endpoint baca; frekuensi sengaja dibuat rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
 | Halaman karier perusahaan di [Workable](https://help.workable.com/hc/en-us/articles/115012771647) | Endpoint publik yang didokumentasikan `www.workable.com/api/accounts/{akun}` (dialihkan ke `apply.workable.com/api/v1/widget/accounts/{akun}`) | Maks. 4× sehari per perusahaan | Dokumentasi menyebutnya untuk membuat halaman karier; tidak ada batas angka, dan ketentuan Workable tidak mengatur pihak ketiga; frekuensi rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
 | Halaman karier perusahaan di [SmartRecruiters](https://developers.smartrecruiters.com/docs/posting-api) | Posting API publik `api.smartrecruiters.com/v1/companies/{perusahaan}/postings` (daftar, 100 per halaman) dan detail per lowongan; tanpa API key untuk posting publik | Maks. 4× sehari per perusahaan; detail hanya diambil untuk lowongan IT, dengan jeda antar-request (batas resmi 10 request/detik) | Dokumentasi ditujukan untuk situs karier perusahaan sendiri dan tidak membahas pemakaian pihak ketiga, jadi diperlakukan seperti Greenhouse: hanya ringkasan deskripsi dan tautan ke halaman asli |
 | Halaman karier perusahaan di [Lever](https://github.com/lever/postings-api) | Postings API publik `api.lever.co/v0/postings/{site}?mode=json` (nama site peka huruf besar/kecil) | Maks. 4× sehari per perusahaan | README resminya menyatakan posting yang dipublikasikan bisa dilihat publik dan boleh diambil pihak ketiga; tetap hanya ringkasan deskripsi dan tautan ke halaman asli. API ini tidak memuat nama perusahaan, jadi yang dipakai adalah nama di tabel `sources` |
 
-Hanya kategori terkait IT yang diambil dari Remotive. Dari halaman karier perusahaan, yang diambil hanya posisi IT berdasarkan judulnya (developer, engineer, data, QA, DevOps/SRE, dan sejenisnya), karena satu board berisi semua divisi.
+Hanya kategori terkait IT yang diambil dari Remotive. Dari Himalayas dan halaman karier perusahaan, yang diambil hanya posisi IT berdasarkan judulnya (developer, engineer, data, QA, DevOps/SRE, dan sejenisnya), karena satu board berisi semua divisi.
 
 Satu adapter Greenhouse, Workable, SmartRecruiters, atau Lever melayani banyak perusahaan. Kolom `adapter` di tabel `sources` menentukan kode mana yang membaca sumber itu, dan kolom `board` menentukan perusahaannya. Menambah perusahaan yang memakai Greenhouse atau Workable cukup dengan menambah baris di `SourceSeeder` (atau tabel `sources`), tanpa mengubah kode Go. Cek dulu board-nya dengan request nyata ke endpoint di atas.
 
@@ -261,6 +262,8 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Banyak akun Workable perusahaan Indonesia yang dicek mengembalikan nol lowongan lewat endpoint publik, walaupun akunnya ada. Penyebabnya belum diketahui.
 - Email alert dikirim *at-least-once*: dalam kasus yang sangat jarang (email sudah terkirim tetapi transaksi database gagal di-commit), retry bisa mengirim email yang sama dua kali. Kebalikannya, email yang hilang, dianggap lebih buruk.
 - Statistik masih dihitung dari data yang sedikit (puluhan lowongan, sebagian besar dari beberapa perusahaan) dan hanya dari sumber terbuka, jadi angkanya menggambarkan lowongan yang dikumpulkan, bukan pasar kerja. Tren mingguan baru bermakna setelah fetcher berjalan beberapa minggu.
+- Himalayas hanya diambil untuk level entry. Pencarian semua level menghasilkan lebih dari 200 posisi IT, sebagian besar mid/senior, dan akan menenggelamkan sumber lain. Label levelnya hanya dipakai kalau judul dan deskripsi tidak menyebut level.
+- Tanggal dari Himalayas adalah tanggal terakhir diperbarui, bukan tanggal terbit, jadi lowongan lama bisa tampak baru. Lowongan yang terbuka untuk seluruh dunia tampil dengan lokasi "Worldwide", sehingga tidak muncul saat mencari lokasi "Indonesia".
 - Rentang gaji dari Lever (`salaryRange`) belum dibaca: dokumentasinya tidak menyebut format interval-nya dan belum ada contoh data untuk memastikannya.
 - Pengalaman minimal dibaca dari penyebutan pertama di deskripsi; kalau syarat utamanya ditulis dengan cara lain, angka yang terbaca bisa kurang tepat (misalnya "Proven years of experience, with at least 2 years managing" terbaca 2 tahun).
 - Auto-tagging berbasis pola teks: teknologi yang disebut sebagai "nilai plus" ikut terhitung, dan "Go" di kalimat biasa ("experience with Go and Python") bisa terlewat. Bahasa satu huruf (C, R) sengaja tidak dideteksi. Lowongan yang ditemukan di beberapa sumber memakai tag dari sumber yang terakhir menyimpannya.
@@ -281,4 +284,4 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
   - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
   - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
-- [ ] **Berikutnya (opsional):** adapter Lever, input manual dari admin, docker-compose untuk menjalankan semuanya dengan satu perintah, filter lowongan berdasarkan tag, full-text search
+- [ ] **Berikutnya (opsional):** input manual dari admin, docker-compose untuk menjalankan semuanya dengan satu perintah, filter lowongan berdasarkan tag, full-text search

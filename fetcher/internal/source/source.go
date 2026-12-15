@@ -32,6 +32,7 @@ type RawJob struct {
 	Location string // free text as given by the source
 	Remote   *bool  // nil when the source does not say
 	JobType  string
+	Level    string // seniority label such as "Entry-level", empty when the source has none
 	Tags     []string
 	Salary   string // free text, e.g. "$50k - $70k"
 
