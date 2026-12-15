@@ -35,7 +35,10 @@ var (
 		{"EUR", regexp.MustCompile(`€|\beur\b`)},
 		{"GBP", regexp.MustCompile(`£|\bgbp\b`)},
 		{"SGD", regexp.MustCompile(`\bs\$|\bsgd\b`)},
-		// A bare "$" is assumed to be USD; checked last so "S$" wins above.
+		{"AUD", regexp.MustCompile(`\ba\$|\baud\b`)},
+		{"INR", regexp.MustCompile(`₹|\binr\b`)},
+		{"PHP", regexp.MustCompile(`₱|\bphp\b`)},
+		// A bare "$" is assumed to be USD; checked last so "S$" and "A$" win above.
 		{"USD", regexp.MustCompile(`\$|\busd\b`)},
 	}
 )
