@@ -22,6 +22,7 @@ import (
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/greenhouse"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/himalayas"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/lever"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/manual"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/remotive"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/smartrecruiters"
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source/workable"
@@ -98,6 +99,9 @@ func run(logger *slog.Logger, once bool) error {
 		},
 		"lever": func(board string) (source.Source, error) {
 			return lever.New(httpClient, lever.DefaultBaseURL, userAgent, board)
+		},
+		"manual": func(string) (source.Source, error) {
+			return manual.New(st), nil
 		},
 	}).WithConcurrency(cfg.FetchConcurrency)
 
