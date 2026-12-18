@@ -76,6 +76,17 @@ class JobListingShowTest extends TestCase
             ->assertSee('Baca deskripsi lengkap');
     }
 
+    public function test_a_manual_listing_links_to_the_original_announcement(): void
+    {
+        $source = Source::factory()->create(['name' => 'Input manual', 'type' => 'manual', 'adapter' => 'manual', 'board' => null]);
+        $job = JobListing::factory()->fromSource($source)->create();
+
+        $this->get(route('jobs.show', $job))
+            ->assertSee('Buka pengumuman asli')
+            ->assertDontSee('Lamar di Input manual')
+            ->assertSee('href="'.e($job->sources->first()->pivot->url).'"', false);
+    }
+
     public function test_description_is_escaped(): void
     {
         $job = JobListing::factory()->create(['description' => '<script>alert(1)</script>']);

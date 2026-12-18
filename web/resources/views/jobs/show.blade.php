@@ -36,7 +36,7 @@
             @foreach ($job->distinctSources() as $source)
                 <a href="{{ $source->pivot->url }}" target="_blank" rel="noopener"
                    class="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">
-                    Lamar di {{ $source->name }} &nearr;
+                    {{ $source->type === 'manual' ? 'Buka pengumuman asli' : 'Lamar di '.$source->name }} &nearr;
                 </a>
             @endforeach
         </div>
