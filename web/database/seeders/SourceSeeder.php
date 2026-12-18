@@ -53,6 +53,16 @@ class SourceSeeder extends Seeder
                 'allow_email' => false,
             ],
             [
+                // Typed in by an admin on this website (manual_listings).
+                'key' => 'manual',
+                'name' => 'Input manual',
+                'type' => 'manual',
+                'adapter' => 'manual',
+                'board' => null,
+                'base_url' => null,
+                'allow_email' => true,
+            ],
+            [
                 'key' => 'greenhouse-straitsx',
                 'name' => 'StraitsX',
                 'type' => 'ats',

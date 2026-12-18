@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ManualListingController;
 use App\Http\Controllers\JobAlertController;
 use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\JobListingController;
@@ -22,4 +23,9 @@ Route::middleware('auth')->group(function () {
     Route::resource('applications', JobApplicationController::class)
         ->only(['index', 'store', 'update', 'destroy'])
         ->where(['application' => '[0-9]+']);
+
+    Route::resource('admin/listings', ManualListingController::class)
+        ->names('admin.listings')
+        ->except('show')
+        ->where(['listing' => '[0-9]+']);
 });

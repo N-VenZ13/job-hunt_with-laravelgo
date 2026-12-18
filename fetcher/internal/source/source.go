@@ -20,6 +20,12 @@ type Source interface {
 	Fetch(ctx context.Context) ([]RawJob, error)
 }
 
+// MaybeEmpty is an optional extra for a Source that can truly have no
+// listings. For any other source, an empty result is treated as a failure.
+type MaybeEmpty interface {
+	MayBeEmpty() bool
+}
+
 // RawJob is a listing mapped into common field names but not cleaned up yet.
 // Turning free text (location, salary, HTML) into structured data is the
 // normalizer's job, so that logic is shared instead of repeated per adapter.
@@ -38,6 +44,11 @@ type RawJob struct {
 
 	DescriptionHTML string
 	PostedAt        *time.Time // nil when missing or unparseable
+
+	// Curated marks a listing typed in by a person on our own website. Its
+	// Level is a decision rather than a guess, and later edits to its text
+	// replace what was saved before.
+	Curated bool
 
 	// Original item as returned by the source, stored in job_listing_sources.raw.
 	Raw json.RawMessage

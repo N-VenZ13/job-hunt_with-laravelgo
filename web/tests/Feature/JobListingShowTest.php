@@ -63,6 +63,30 @@ class JobListingShowTest extends TestCase
             ->assertDontSee('Baca deskripsi lengkap');
     }
 
+    public function test_a_vacancy_also_on_a_careers_page_stays_an_excerpt(): void
+    {
+        $ats = Source::factory()->create(['type' => 'ats']);
+        $api = Source::factory()->create(['type' => 'api', 'adapter' => 'himalayas', 'board' => null]);
+        $job = JobListing::factory()->fromSource($ats)->fromSource($api)->create([
+            'description' => str_repeat('Build reliable payment services. ', 30).'Final line.',
+        ]);
+
+        $this->get(route('jobs.show', $job))
+            ->assertDontSee('Final line.')
+            ->assertSee('Baca deskripsi lengkap');
+    }
+
+    public function test_a_manual_listing_links_to_the_original_announcement(): void
+    {
+        $source = Source::factory()->create(['name' => 'Input manual', 'type' => 'manual', 'adapter' => 'manual', 'board' => null]);
+        $job = JobListing::factory()->fromSource($source)->create();
+
+        $this->get(route('jobs.show', $job))
+            ->assertSee('Buka pengumuman asli')
+            ->assertDontSee('Lamar di Input manual')
+            ->assertSee('href="'.e($job->sources->first()->pivot->url).'"', false);
+    }
+
     public function test_description_is_escaped(): void
     {
         $job = JobListing::factory()->create(['description' => '<script>alert(1)</script>']);

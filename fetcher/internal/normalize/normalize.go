@@ -30,6 +30,9 @@ type Job struct {
 	DedupHash          string
 	PostedAt           *time.Time
 
+	// See source.RawJob.Curated.
+	Curated bool
+
 	// job_listing_tags: slugs from the tag dictionary
 	Tags []string
 
@@ -49,6 +52,7 @@ func Normalize(r source.RawJob) (Job, error) {
 		ExternalID: strings.TrimSpace(r.ExternalID),
 		URL:        strings.TrimSpace(r.URL),
 		Raw:        r.Raw,
+		Curated:    r.Curated,
 	}
 
 	var missing []string
@@ -79,8 +83,9 @@ func Normalize(r source.RawJob) (Job, error) {
 	}
 	// The source's own label comes last: aggregators often assign it
 	// automatically, so what the employer wrote is the better evidence.
-	if j.Level == "unknown" {
-		j.Level = DetectLevel(r.Level, "")
+	// A level chosen by a person is the exception and wins.
+	if label := DetectLevel(r.Level, ""); j.Level == "unknown" || (r.Curated && label != "unknown") {
+		j.Level = label
 	}
 	j.DedupHash = DedupHash(j.Title, j.Company)
 	j.Tags = DetectTags(j.Title, j.Description)

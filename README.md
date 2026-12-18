@@ -8,14 +8,14 @@ Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, 
 
 ## Arsitektur
 
-Project ini terdiri dari dua aplikasi yang berbagi satu database PostgreSQL. Garis putus-putus adalah bagian yang direncanakan.
+Project ini terdiri dari dua aplikasi yang berbagi satu database PostgreSQL.
 
 ```mermaid
 flowchart LR
-    subgraph Sumber["Sumber terbuka"]
+    subgraph Sumber["Sumber"]
         A1[API lowongan remote<br/>Remotive, Himalayas]
         A2[Halaman karier perusahaan<br/>Greenhouse, Workable,<br/>SmartRecruiters, Lever]
-        A3[Input manual]
+        A3[Input manual admin<br/>tabel manual_listings]
     end
     subgraph Go["fetcher (Go)"]
         S[Scheduler] --> F[Fetcher paralel<br/>maks. 8 goroutine sekaligus]
@@ -25,7 +25,7 @@ flowchart LR
     end
     A1 --> F
     A2 --> F
-    A3 -.-> F
+    A3 --> F
     D --> DB[(PostgreSQL)]
     L --> DB
     subgraph Laravel["web (Laravel)"]
@@ -40,7 +40,7 @@ flowchart LR
 ```
 
 - **fetcher (Go)** berjalan di belakang layar: mengambil data dari banyak sumber secara bersamaan (goroutine, dengan batas paralel), menormalisasi, mendeteksi teknologi yang disebut, menghapus duplikat, lalu menyimpan ke database. Setiap sumber adalah *adapter* terpisah dengan jadwalnya sendiri, dan setiap percobaan dicatat beserta jenis error-nya.
-- **web (Laravel)** adalah website untuk pengguna: pencarian dan filter lowongan, akun, alert (pencarian tersimpan), tracker lamaran, statistik, dan status sumber. Setiap pagi scheduler-nya memasukkan pekerjaan ke queue, lalu worker mencocokkan lowongan baru dengan alert dan mengirim satu email ringkasan per pengguna.
+- **web (Laravel)** adalah website untuk pengguna: pencarian dan filter lowongan, akun, alert (pencarian tersimpan), tracker lamaran, statistik, status sumber, dan halaman admin untuk lowongan manual. Setiap pagi scheduler-nya memasukkan pekerjaan ke queue, lalu worker mencocokkan lowongan baru dengan alert dan mengirim satu email ringkasan per pengguna.
 
 ## Keputusan desain
 
@@ -77,7 +77,7 @@ flowchart LR
 └── fetcher/                  # Worker Go
     ├── cmd/fetcher/          # Program utama: scheduler, flag -once
     └── internal/
-        ├── source/           # Interface adapter + adapter per sumber (remotive, himalayas, greenhouse, workable, smartrecruiters, lever)
+        ├── source/           # Interface adapter + adapter per sumber (remotive, himalayas, greenhouse, workable, smartrecruiters, lever, manual)
         ├── normalize/        # HTML ke teks, gaji, level, lokasi, dedup hash, auto-tagging
         ├── runner/           # Fetch paralel dengan batas, jadwal per sumber, jenis error, benchmark
         └── store/            # Upsert ke PostgreSQL, penutupan lowongan basi, fetch_logs
@@ -116,6 +116,7 @@ Halaman yang tersedia:
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
 - `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level; minimal satu, maksimal 10 per pengguna). Bisa dibuat dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
 - `/applications` — **Lamaran saya**: tracker lowongan yang disimpan, dengan status (disimpan, dilamar, interview, tawaran, ditolak) dan catatan pribadi. Lowongan disimpan dari halaman daftar atau halaman detail.
+- `/admin/listings` — **Kelola lowongan**: admin menambah, mengubah, dan menghapus lowongan lokal yang tidak ada di sumber terbuka. Tautan ke pengumuman asli dan tanggal terakhir tampil (maksimal 90 hari) wajib diisi. Pengguna lain mendapat 404. Hak admin hanya bisa diberikan dari server: `php artisan users:admin email@contoh.com` (cabut dengan `--revoke`).
 - `/stats` — **Statistik**: skill paling dicari (bisa dipersempit per kategori), lowongan terbuka per kota, dan lowongan baru per minggu selama 12 minggu terakhir (Senin–Minggu WIB). Semua angka mentah ikut ditampilkan, tanpa library grafik.
 - `/status` — **Status sumber**: untuk setiap sumber, percobaan terakhir, kapan terakhir berhasil, tingkat keberhasilan dan rata-rata durasi 7 hari, jumlah lowongan terbuka, serta jenis error terakhir (tanpa pesan mentah). Sumber aktif yang belum berhasil diambil lebih dari 24 jam ditandai "Tertinggal".
 - Setelah mendaftar, pengguna menerima tautan verifikasi email. Website bisa dipakai tanpa verifikasi, tetapi email alert hanya dikirim ke alamat yang sudah diverifikasi, supaya tidak ada yang menerima email tanpa pernah mendaftar.
@@ -242,6 +243,7 @@ Hanya memakai sumber yang memang terbuka (API/RSS publik dan halaman karier publ
 | Halaman karier perusahaan di [Workable](https://help.workable.com/hc/en-us/articles/115012771647) | Endpoint publik yang didokumentasikan `www.workable.com/api/accounts/{akun}` (dialihkan ke `apply.workable.com/api/v1/widget/accounts/{akun}`) | Maks. 4× sehari per perusahaan | Dokumentasi menyebutnya untuk membuat halaman karier; tidak ada batas angka, dan ketentuan Workable tidak mengatur pihak ketiga; frekuensi rendah dan setiap lowongan menautkan ke halaman resmi perusahaan |
 | Halaman karier perusahaan di [SmartRecruiters](https://developers.smartrecruiters.com/docs/posting-api) | Posting API publik `api.smartrecruiters.com/v1/companies/{perusahaan}/postings` (daftar, 100 per halaman) dan detail per lowongan; tanpa API key untuk posting publik | Maks. 4× sehari per perusahaan; detail hanya diambil untuk lowongan IT, dengan jeda antar-request (batas resmi 10 request/detik) | Dokumentasi ditujukan untuk situs karier perusahaan sendiri dan tidak membahas pemakaian pihak ketiga, jadi diperlakukan seperti Greenhouse: hanya ringkasan deskripsi dan tautan ke halaman asli |
 | Halaman karier perusahaan di [Lever](https://github.com/lever/postings-api) | Postings API publik `api.lever.co/v0/postings/{site}?mode=json` (nama site peka huruf besar/kecil) | Maks. 4× sehari per perusahaan | README resminya menyatakan posting yang dipublikasikan bisa dilihat publik dan boleh diambil pihak ketiga; tetap hanya ringkasan deskripsi dan tautan ke halaman asli. API ini tidak memuat nama perusahaan, jadi yang dipakai adalah nama di tabel `sources` |
+| Input manual | Tabel `manual_listings`, diisi admin di website dan dibaca fetcher dari database yang sama | Setiap fetcher berjalan (bawaan: 1 jam) | Deskripsi ditulis sebagai ringkasan sendiri, bukan salinan dari situs lowongan lain, dengan tautan ke pengumuman asli; lowongan ditutup setelah tanggal terakhirnya lewat |
 
 Hanya kategori terkait IT yang diambil dari Remotive. Dari Himalayas dan halaman karier perusahaan, yang diambil hanya posisi IT berdasarkan judulnya (developer, engineer, data, QA, DevOps/SRE, dan sejenisnya), karena satu board berisi semua divisi.
 
@@ -262,6 +264,7 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Banyak akun Workable perusahaan Indonesia yang dicek mengembalikan nol lowongan lewat endpoint publik, walaupun akunnya ada. Penyebabnya belum diketahui.
 - Email alert dikirim *at-least-once*: dalam kasus yang sangat jarang (email sudah terkirim tetapi transaksi database gagal di-commit), retry bisa mengirim email yang sama dua kali. Kebalikannya, email yang hilang, dianggap lebih buruk.
 - Statistik masih dihitung dari data yang sedikit (puluhan lowongan, sebagian besar dari beberapa perusahaan) dan hanya dari sumber terbuka, jadi angkanya menggambarkan lowongan yang dikumpulkan, bukan pasar kerja. Tren mingguan baru bermakna setelah fetcher berjalan beberapa minggu.
+- Lowongan manual baru tampil, berubah, atau tertutup saat fetcher berjalan berikutnya, jadi bisa tertunda sampai satu jam. Lowongan yang hanya beredar lewat chat tanpa tautan publik belum bisa dimasukkan.
 - Himalayas hanya diambil untuk level entry. Pencarian semua level menghasilkan lebih dari 200 posisi IT, sebagian besar mid/senior, dan akan menenggelamkan sumber lain. Label levelnya hanya dipakai kalau judul dan deskripsi tidak menyebut level.
 - Tanggal dari Himalayas adalah tanggal terakhir diperbarui, bukan tanggal terbit, jadi lowongan lama bisa tampak baru. Lowongan yang terbuka untuk seluruh dunia tampil dengan lokasi "Worldwide", sehingga tidak muncul saat mencari lokasi "Indonesia".
 - Rentang gaji dari Lever (`salaryRange`) belum dibaca: dokumentasinya tidak menyebut format interval-nya dan belum ada contoh data untuk memastikannya.
@@ -284,4 +287,4 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
   - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
   - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
-- [ ] **Berikutnya (opsional):** input manual dari admin, docker-compose untuk menjalankan semuanya dengan satu perintah, filter lowongan berdasarkan tag, full-text search
+- [ ] **Berikutnya (opsional):** docker-compose untuk menjalankan semuanya dengan satu perintah, filter lowongan berdasarkan tag, full-text search

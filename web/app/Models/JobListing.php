@@ -93,10 +93,13 @@ class JobListing extends Model
      * is shown and the reader is sent to the original. Sources that allow
      * republishing, such as Remotive, are shown in full. The full text stays
      * in the database for search.
+     *
+     * A vacancy found on both kinds stays an excerpt: the saved text may be
+     * the careers page's.
      */
     public function showsFullDescription(): bool
     {
-        return $this->sources->contains(fn (Source $source) => $source->type !== 'ats');
+        return $this->sources->isNotEmpty() && $this->sources->doesntContain('type', 'ats');
     }
 
     protected function descriptionExcerpt(): Attribute
