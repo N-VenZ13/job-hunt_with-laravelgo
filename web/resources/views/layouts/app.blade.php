@@ -8,12 +8,12 @@
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
     <header class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-4xl items-start justify-between gap-4 px-4 py-5">
+        <div class="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-5 md:flex-row md:items-start md:justify-between">
             <div>
                 <a href="{{ route('jobs.index') }}" class="text-xl font-bold text-slate-900">{{ config('app.name') }}</a>
                 <p class="mt-1 text-sm text-slate-500">Lowongan developer dari banyak sumber, dalam satu tempat.</p>
             </div>
-            <nav class="flex shrink-0 items-center gap-4 text-sm">
+            <nav class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:shrink-0">
                 <a href="{{ route('stats') }}" class="text-sky-700 hover:underline">Statistik</a>
                 @auth
                     <a href="{{ route('applications.index') }}" class="text-sky-700 hover:underline">Lamaran saya</a>
