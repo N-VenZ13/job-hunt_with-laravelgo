@@ -1,0 +1,20 @@
+# Settings come from the environment, never from a file baked into the image.
+.env
+.env.*
+
+# Built or installed inside the image
+node_modules
+vendor
+public/build
+public/hot
+bootstrap/cache/*.php
+
+# Local runtime files; the Dockerfile creates the folders
+storage
+
+tests
+phpunit.xml
+.phpunit.cache
+.phpunit.result.cache
+Dockerfile
+.dockerignore

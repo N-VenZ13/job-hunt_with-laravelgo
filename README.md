@@ -71,6 +71,7 @@ flowchart LR
 
 ```
 .
+├── compose.yaml              # Semua bagian dalam container
 ├── web/                      # Aplikasi Laravel: website, migration, seeder
 │   ├── app/Models/           # JobListing, Source, Tag, JobAlert, JobApplication
 │   ├── app/Queries/          # Query statistik dan status sumber (agregasi di PostgreSQL)
@@ -84,6 +85,48 @@ flowchart LR
         ├── runner/           # Fetch paralel dengan batas, jadwal per sumber, jenis error, benchmark
         └── store/            # Upsert ke PostgreSQL, penutupan lowongan basi, fetch_logs
 ```
+
+## Menjalankan dengan Docker
+
+Cara tercepat untuk mencoba project ini. Yang dibutuhkan hanya [Docker](https://docs.docker.com/get-started/get-docker/) dengan Compose; PHP, Go, Node, dan PostgreSQL tidak perlu dipasang.
+
+1. Salin pengaturan, lalu isi `DB_PASSWORD` di `.env` dengan password bebas (huruf dan angka saja):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Buat kunci aplikasi, lalu salin hasilnya (`base64:...`) ke `APP_KEY` di `.env`. Perintah ini sekaligus membangun image, jadi yang pertama agak lama:
+
+   ```bash
+   docker compose run --rm --no-deps web php artisan key:generate --show
+   ```
+
+3. Nyalakan semuanya, lalu buka <http://localhost:8000>. Lowongan mulai muncul setelah fetch pertama selesai:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+| Service | Isi |
+|---|---|
+| `db` | PostgreSQL 18; datanya disimpan di volume `db-data` |
+| `migrate` | Migration dan daftar sumber; berjalan sekali setiap start, lalu selesai. Service lain menunggunya |
+| `web` | Website di FrankenPHP (server web dan PHP dalam satu proses) |
+| `queue`, `scheduler` | Image yang sama dengan `web`: pengirim email dan penjadwalnya |
+| `fetcher` | Binary Go di image tanpa shell |
+
+Perintah yang sering dipakai:
+
+```bash
+docker compose logs -f fetcher                                  # ikuti proses fetch
+docker compose logs queue                                       # termasuk isi email, karena email tidak benar-benar dikirim
+docker compose exec web php artisan users:admin email@contoh.com
+docker compose down                                             # matikan, data tetap ada
+docker compose down --volumes                                   # matikan dan HAPUS semua data
+```
+
+Website hanya bisa dibuka dari komputer yang sama. Susunan ini untuk mencoba project, bukan untuk server publik: tidak ada HTTPS maupun backup. Untuk mengubah kode, pakai cara di bawah.
 
 ## Menjalankan secara lokal
 
@@ -235,7 +278,7 @@ Tanpa `TEST_DB_DATABASE`, test database dilewati (skip). Sebagai pengaman, test 
 
 #### Test otomatis (CI)
 
-Setiap push menjalankan semua test di GitHub Actions (`.github/workflows/tests.yml`): test Laravel dan Go di dua mesin Linux terpisah, masing-masing dengan PostgreSQL 18 sementara. Test Go berjalan dengan `-race`, yang mendeteksi goroutine yang berebut data yang sama.
+Setiap push menjalankan semua test di GitHub Actions (`.github/workflows/tests.yml`): test Laravel dan Go di dua mesin Linux terpisah, masing-masing dengan PostgreSQL 18 sementara. Mesin ketiga mengikuti langkah Docker di atas, lalu memastikan satu lowongan manual sampai ke website. Sumber luar dimatikan di sana, supaya push tidak menambah request ke mereka. Test Go berjalan dengan `-race`, yang mendeteksi goroutine yang berebut data yang sama.
 
 ## Sumber data
 
@@ -293,4 +336,4 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
   - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
   - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
-- [ ] **Berikutnya (opsional):** docker-compose untuk menjalankan semuanya dengan satu perintah, filter lowongan berdasarkan tag, full-text search
+- [ ] **Berikutnya (opsional):** filter lowongan berdasarkan tag, full-text search
