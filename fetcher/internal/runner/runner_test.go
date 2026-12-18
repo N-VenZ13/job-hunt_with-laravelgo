@@ -64,9 +64,12 @@ type fakeSource struct {
 	every time.Duration
 	calls atomic.Int32
 	fetch func(ctx context.Context) ([]source.RawJob, error)
+
+	mayBeEmpty bool
 }
 
 func (s *fakeSource) MinInterval() time.Duration { return s.every }
+func (s *fakeSource) MayBeEmpty() bool           { return s.mayBeEmpty }
 func (s *fakeSource) Fetch(ctx context.Context) ([]source.RawJob, error) {
 	s.calls.Add(1)
 	return s.fetch(ctx)
@@ -392,5 +395,31 @@ func TestRunOnceUsesTheSourceNameWhenTheAPINamesNoCompany(t *testing.T) {
 	saved := st.saved[1]
 	if len(saved) != 2 || saved[0].Company != "GoTo Group" || saved[1].Company != "Acme" {
 		t.Errorf("companies = %q, %q; want the source name only where the API had none", saved[0].Company, saved[1].Company)
+	}
+}
+
+func TestRunOnceSavesAnEmptyResultWhenTheSourceMayBeEmpty(t *testing.T) {
+	empty := &fakeSource{key: "a", every: time.Hour, fetch: returns(), mayBeEmpty: true}
+	st := &fakeStore{sources: []store.Source{{ID: 1, Key: "a"}}}
+
+	results, err := newRunner(st, empty).RunOnce(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, saved := st.saved[1]; results[0].Err != nil || !saved {
+		t.Errorf("err = %v, saved = %v, want the empty batch saved", results[0].Err, saved)
+	}
+
+	// Listings that exist but are all unusable still point to a bug.
+	noTitle := raw("1")
+	noTitle.Title = ""
+	bad := &fakeSource{key: "a", every: time.Hour, fetch: returns(noTitle), mayBeEmpty: true}
+	st = &fakeStore{sources: []store.Source{{ID: 1, Key: "a"}}}
+	results, err = newRunner(st, bad).RunOnce(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, saved := st.saved[1]; !errors.Is(results[0].Err, ErrNoListings) || saved {
+		t.Errorf("err = %v, saved = %v, want ErrNoListings and nothing saved", results[0].Err, saved)
 	}
 }

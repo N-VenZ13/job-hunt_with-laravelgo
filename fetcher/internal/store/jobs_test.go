@@ -64,7 +64,7 @@ func setup(t *testing.T) fixture {
 	}
 
 	if _, err := pool.Exec(ctx,
-		`TRUNCATE fetch_logs, job_listing_sources, job_listings, sources, tags RESTART IDENTITY CASCADE`); err != nil {
+		`TRUNCATE fetch_logs, job_listing_sources, job_listings, manual_listings, sources, tags RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 

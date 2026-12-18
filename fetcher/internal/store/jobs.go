@@ -87,6 +87,19 @@ ON CONFLICT (dedup_hash) DO UPDATE SET
 	updated_at   = now()
 RETURNING id, (xmax = 0) AS inserted`
 
+// An admin who corrects a typo expects the website to follow, so a curated
+// listing does take over the new text. Not when another source carries the
+// same vacancy: then the first one keeps deciding, as everywhere else.
+const updateCuratedListing = `
+UPDATE job_listings jl SET
+	title = $3, company = $4, location = $5, city = $6, country_code = $7, remote_type = $8,
+	salary_min = $9, salary_max = $10, salary_currency = $11, salary_period = $12, description = $13
+WHERE jl.id = $1
+  AND NOT EXISTS (
+	SELECT 1 FROM job_listing_sources s
+	WHERE s.job_listing_id = jl.id AND s.source_id <> $2
+  )`
+
 // The source row always follows the latest data from that source, including
 // which listing it belongs to, in case the title changed at the source.
 const upsertListingSource = `
@@ -161,6 +174,15 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 			listingID, sourceID, j.ExternalID, j.URL, rawJSON(j.Raw), startedAt,
 		); err != nil {
 			return SaveResult{}, fmt.Errorf("upsert listing source (external id %s): %w", j.ExternalID, err)
+		}
+
+		if j.Curated && !inserted {
+			if _, err := tx.Exec(ctx, updateCuratedListing, listingID, sourceID,
+				j.Title, j.Company, nullIfEmpty(j.Location), nullIfEmpty(j.City), nullIfEmpty(j.CountryCode), j.RemoteType,
+				j.Salary.Min, j.Salary.Max, nullIfEmpty(j.Salary.Currency), nullIfEmpty(j.Salary.Period), nullIfEmpty(j.Description),
+			); err != nil {
+				return SaveResult{}, fmt.Errorf("update curated listing (external id %s): %w", j.ExternalID, err)
+			}
 		}
 
 		// A listing merged from several sources gets the tags of whichever
