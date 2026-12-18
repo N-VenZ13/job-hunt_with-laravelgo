@@ -103,16 +103,16 @@ ON CONFLICT (source_id, external_id) DO UPDATE SET
 
 // A listing is closed once every source that carries it has had a successful
 // fetch (sources.last_fetched_at) that no longer included it. A source that
-// never succeeded counts as still listing it. Only listings touched by the
-// current source are checked, which keeps the update small.
+// never succeeded counts as still listing it.
+//
+// This also closes a listing with no source row left: when a title changes
+// at the source, upsertListingSource moves the row to the listing with the
+// new title. That is why all open listings are checked, not only those that
+// still belong to the current source.
 const closeStaleListings = `
 UPDATE job_listings jl
-SET closed_at = $2, updated_at = now()
+SET closed_at = $1, updated_at = now()
 WHERE jl.closed_at IS NULL
-  AND EXISTS (
-	SELECT 1 FROM job_listing_sources s
-	WHERE s.job_listing_id = jl.id AND s.source_id = $1
-  )
   AND NOT EXISTS (
 	SELECT 1
 	FROM job_listing_sources s
@@ -183,7 +183,7 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 		return SaveResult{}, fmt.Errorf("update source: %w", err)
 	}
 
-	tag, err := tx.Exec(ctx, closeStaleListings, sourceID, startedAt)
+	tag, err := tx.Exec(ctx, closeStaleListings, startedAt)
 	if err != nil {
 		return SaveResult{}, fmt.Errorf("close stale listings: %w", err)
 	}
