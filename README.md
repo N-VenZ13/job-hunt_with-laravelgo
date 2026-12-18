@@ -1,5 +1,7 @@
 # Job Hunt
 
+[![Tests](https://github.com/N-VenZ13/job-hunt_with-laravelgo/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/N-VenZ13/job-hunt_with-laravelgo/actions/workflows/tests.yml)
+
 > Semua lowongan developer junior, satu tempat, tanpa buka 10 website.
 
 Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
@@ -230,6 +232,10 @@ go test ./internal/store -v
 ```
 
 Tanpa `TEST_DB_DATABASE`, test database dilewati (skip). Sebagai pengaman, test menolak berjalan jika nama database tidak berakhiran `_test` atau sama dengan `DB_DATABASE`. Ulangi `migrate` ke `jobhunt_test` setiap kali ada migration baru.
+
+#### Test otomatis (CI)
+
+Setiap push menjalankan semua test di GitHub Actions (`.github/workflows/tests.yml`): test Laravel dan Go di dua mesin Linux terpisah, masing-masing dengan PostgreSQL 18 sementara. Test Go berjalan dengan `-race`, yang mendeteksi goroutine yang berebut data yang sama.
 
 ## Sumber data
 
