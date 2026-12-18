@@ -254,6 +254,119 @@ func TestSaveFetchClosesOnlyWhenAllSourcesDropIt(t *testing.T) {
 	}
 }
 
+// A new title gives a new dedup hash, so the posting moves to a new listing
+// and the old one is left without any source.
+func TestSaveFetchClosesListingRenamedAtTheSource(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(1), []normalize.Job{job("x", "Backend Developer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.store.SaveFetch(ctx, f.srcA, at(2), []normalize.Job{job("x", "Senior Backend Developer", "Acme")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Created != 1 || res.Closed != 1 || !f.isClosed(t, "Backend Developer") || f.isClosed(t, "Senior Backend Developer") {
+		t.Errorf("only the old title should close, result %+v", res)
+	}
+
+	// Renamed back: the first listing is used again.
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(3), []normalize.Job{job("x", "Backend Developer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	if f.isClosed(t, "Backend Developer") || !f.isClosed(t, "Senior Backend Developer") {
+		t.Error("after renaming back, only the first title should be open")
+	}
+}
+
+func TestSaveFetchKeepsRenamedListingOpenWhenAnotherSourceHasIt(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(1), []normalize.Job{job("x", "Backend Developer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.SaveFetch(ctx, f.srcB, at(1), []normalize.Job{job("b-1", "Backend Developer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(2), []normalize.Job{job("x", "Senior Backend Developer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	if f.isClosed(t, "Backend Developer") {
+		t.Error("source B still lists the old title, so it should stay open")
+	}
+}
+
+// Source B dropped the listing first and source A still had it. Once A
+// renames it, nobody lists the old title, whichever source is saved.
+func TestSaveFetchClosesRenamedListingAnotherSourceAlreadyDropped(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	old, other := job("b-1", "Backend Developer", "Acme"), job("b-2", "Data Engineer", "Acme")
+
+	for _, step := range []struct {
+		source int64
+		hour   int
+		jobs   []normalize.Job
+	}{
+		{f.srcA, 1, []normalize.Job{job("x", "Backend Developer", "Acme")}},
+		{f.srcB, 1, []normalize.Job{old, other}},
+		{f.srcB, 2, []normalize.Job{other}},
+		{f.srcA, 3, []normalize.Job{job("x", "Senior Backend Developer", "Acme")}},
+	} {
+		if _, err := f.store.SaveFetch(ctx, step.source, at(step.hour), step.jobs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !f.isClosed(t, "Backend Developer") {
+		t.Error("no source lists the old title anymore, so it should be closed")
+	}
+	if f.isClosed(t, "Data Engineer") {
+		t.Error("source B still lists this one, so it should stay open")
+	}
+}
+
+// The website shows this date, so later fetches must not move it.
+func TestSaveFetchKeepsTheClosingDate(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	x, y := job("x", "Backend Developer", "Acme"), job("y", "Data Engineer", "Acme")
+
+	var last SaveResult
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(1), []normalize.Job{x, y}); err != nil {
+		t.Fatal(err)
+	}
+	for _, hour := range []int{2, 3} {
+		var err error
+		if last, err = f.store.SaveFetch(ctx, f.srcA, at(hour), []normalize.Job{x}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := f.count(t, `SELECT count(*) FROM job_listings WHERE title = 'Data Engineer' AND closed_at = $1`, at(2)); n != 1 || last.Closed != 0 {
+		t.Errorf("closing date moved, last result %+v", last)
+	}
+}
+
+// Without a successful fetch to compare with, nothing proves the listing is gone.
+func TestSaveFetchKeepsListingsOfNeverFetchedSourceOpen(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	if _, err := f.store.SaveFetch(ctx, f.srcB, at(1), []normalize.Job{job("b", "Data Engineer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, `UPDATE sources SET last_fetched_at = NULL WHERE id = $1`, f.srcB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(2), []normalize.Job{job("x", "Backend Developer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	if f.isClosed(t, "Data Engineer") {
+		t.Error("listing of a source without a successful fetch should stay open")
+	}
+}
+
 func TestSaveFetchRollsBackWholeBatch(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
