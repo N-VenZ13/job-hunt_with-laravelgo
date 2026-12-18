@@ -16,6 +16,9 @@
             <nav class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:shrink-0">
                 <a href="{{ route('stats') }}" class="text-sky-700 hover:underline">Statistik</a>
                 @auth
+                    @can('viewAny', \App\Models\ManualListing::class)
+                        <a href="{{ route('admin.listings.index') }}" class="text-sky-700 hover:underline">Kelola lowongan</a>
+                    @endcan
                     <a href="{{ route('applications.index') }}" class="text-sky-700 hover:underline">Lamaran saya</a>
                     <a href="{{ route('alerts.index') }}" class="text-sky-700 hover:underline">Alert saya</a>
                     <span class="text-slate-600">{{ auth()->user()->name }}</span>
