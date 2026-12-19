@@ -1,4 +1,4 @@
-{{-- Shared by create and edit. Expects $alert, $action, $submitLabel and optionally $method. --}}
+{{-- Shared by create and edit. Expects $alert, $tags, $action, $submitLabel and optionally $method. --}}
 <form method="POST" action="{{ $action }}" class="mt-6 space-y-4">
     @csrf
     @isset($method)
@@ -10,11 +10,11 @@
     @enderror
 
     <x-form.input name="keyword" label="Kata kunci" :value="$alert->keyword" maxlength="100"
-                  placeholder="Judul atau perusahaan, misalnya Laravel" />
+                  placeholder="Judul atau perusahaan, misalnya Backend" />
     <x-form.input name="location" label="Lokasi" :value="$alert->location" maxlength="100"
                   placeholder="Kota atau negara, misalnya Palembang" />
 
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid gap-4 sm:grid-cols-3">
         <div>
             <label for="remote_type" class="block text-sm font-medium text-slate-700">Tipe kerja</label>
             <select id="remote_type" name="remote_type" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
@@ -36,6 +36,19 @@
                 @endforeach
             </select>
             @error('level')
+                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+            @enderror
+        </div>
+        <div>
+            <label for="tag_id" class="block text-sm font-medium text-slate-700">Teknologi</label>
+            <select id="tag_id" name="tag_id" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="">Semua</option>
+                @foreach ($tags as $tag)
+                    {{-- Loose on purpose: old() gives back a string, the model an integer. --}}
+                    <option value="{{ $tag->id }}" @selected(old('tag_id', $alert->tag_id) == $tag->id)>{{ $tag->name }}</option>
+                @endforeach
+            </select>
+            @error('tag_id')
                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
             @enderror
         </div>

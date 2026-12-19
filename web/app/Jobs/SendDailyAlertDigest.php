@@ -43,6 +43,7 @@ class SendDailyAlertDigest implements ShouldQueue
 
             $sections = $this->user->jobAlerts()
                 ->where('is_active', true)
+                ->with('tag')
                 ->orderBy('id')
                 ->get()
                 ->map(fn (JobAlert $alert) => ['alert' => $alert, 'listings' => $alert->newMatches()->get()])

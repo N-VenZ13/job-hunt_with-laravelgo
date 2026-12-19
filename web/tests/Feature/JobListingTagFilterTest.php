@@ -99,11 +99,11 @@ class JobListingTagFilterTest extends TestCase
             ->assertSee('Belum ada lowongan yang cocok');
     }
 
-    public function test_a_tag_search_is_not_offered_as_an_alert(): void
+    public function test_saving_the_search_as_an_alert_keeps_the_tag(): void
     {
         $this->get(route('jobs.index', ['tag' => 'laravel', 'level' => 'junior']))
-            ->assertDontSee('Simpan pencarian ini sebagai alert')
-            ->assertSee('Filter teknologi belum bisa disimpan sebagai alert');
+            ->assertSee('Simpan pencarian ini sebagai alert')
+            ->assertSee('href="'.e(route('alerts.create', ['level' => 'junior', 'tag_id' => $this->laravel->id])).'"', false);
     }
 
     public function test_the_stats_link_leads_to_as_many_listings_as_it_says(): void
