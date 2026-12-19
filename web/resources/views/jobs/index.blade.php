@@ -32,8 +32,17 @@
                 @endforeach
             </select>
         </div>
-        <div class="flex items-end gap-2 sm:col-span-2">
-            <button type="submit" class="w-full rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Cari</button>
+        <div class="sm:col-span-2">
+            <label for="tag" class="block text-xs font-medium text-slate-600">Teknologi</label>
+            <select id="tag" name="tag" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="">Semua</option>
+                @foreach ($tags as $tag)
+                    <option value="{{ $tag->slug }}" @selected(($filters['tag'] ?? null) === $tag->slug)>{{ $tag->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="flex items-end gap-2 sm:col-span-6 sm:justify-end">
+            <button type="submit" class="w-full rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 sm:w-40">Cari</button>
             @if (array_filter($filters))
                 <a href="{{ route('jobs.index') }}" class="whitespace-nowrap px-2 py-2 text-sm text-slate-500 hover:underline">Reset</a>
             @endif
@@ -51,8 +60,11 @@
     @endif
 
     <div class="mt-6 flex items-center justify-between gap-4 text-sm">
-        <p class="text-slate-500">{{ number_format($jobs->total(), 0, ',', '.') }} lowongan</p>
-        @if (array_filter($filters))
+        <p class="whitespace-nowrap text-slate-500">{{ number_format($jobs->total(), 0, ',', '.') }} lowongan</p>
+        @if (filled($filters['tag'] ?? null))
+            {{-- Alerts have no tag field; saving one here would silently drop the filter. --}}
+            <p class="text-xs text-slate-500">Filter teknologi belum bisa disimpan sebagai alert.</p>
+        @elseif (array_filter($filters))
             {{-- Guests are sent to login first and come back to this form afterwards. --}}
             <a href="{{ route('alerts.create', array_filter([
                     'keyword' => $filters['q'] ?? null,

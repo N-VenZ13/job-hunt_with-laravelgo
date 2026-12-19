@@ -171,6 +171,13 @@ class JobListing extends Model
     }
 
     #[Scope]
+    protected function tagged(Builder $query, ?string $slug): void
+    {
+        // EXISTS rather than a join, so a listing can never appear twice.
+        $query->when($slug, fn (Builder $q) => $q->whereHas('tags', fn (Builder $tags) => $tags->where('slug', $slug)));
+    }
+
+    #[Scope]
     protected function newestFirst(Builder $query): void
     {
         // Not every source gives a posting date; fall back to when we first saw it.
