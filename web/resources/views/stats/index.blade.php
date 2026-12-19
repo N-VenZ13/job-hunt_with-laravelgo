@@ -49,6 +49,7 @@
                         'value' => $tag->companies,
                         'max' => $tags->max('companies'),
                         'detail' => $tag->listings.' lowongan · '.$tag->companies.' perusahaan',
+                        'href' => route('jobs.index', ['tag' => $tag->slug]),
                     ])
                 @endforeach
             </ul>

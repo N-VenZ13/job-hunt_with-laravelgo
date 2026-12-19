@@ -155,7 +155,7 @@ Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNA
 
 Halaman yang tersedia:
 
-- `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci (judul atau perusahaan, tidak membedakan huruf besar/kecil), filter lokasi, tipe kerja (remote/hybrid/on-site), dan level. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
+- `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci (judul atau perusahaan, tidak membedakan huruf besar/kecil), filter lokasi, tipe kerja (remote/hybrid/on-site), level, dan teknologi. Tag teknologi di setiap lowongan bisa diklik untuk mempersempit hasil. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
 - `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
 
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
@@ -319,6 +319,7 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Rentang gaji dari Lever (`salaryRange`) belum dibaca: dokumentasinya tidak menyebut format interval-nya dan belum ada contoh data untuk memastikannya.
 - Pengalaman minimal dibaca dari penyebutan pertama di deskripsi; kalau syarat utamanya ditulis dengan cara lain, angka yang terbaca bisa kurang tepat (misalnya "Proven years of experience, with at least 2 years managing" terbaca 2 tahun).
 - Auto-tagging berbasis pola teks: teknologi yang disebut sebagai "nilai plus" ikut terhitung, dan "Go" di kalimat biasa ("experience with Go and Python") bisa terlewat. Bahasa satu huruf (C, R) sengaja tidak dideteksi. Lowongan yang ditemukan di beberapa sumber memakai tag dari sumber yang terakhir menyimpannya.
+- Hanya satu teknologi yang bisa dipilih sekaligus, dan filter teknologi belum bisa disimpan sebagai alert.
 - Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
 
 ## Roadmap
@@ -336,4 +337,4 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
   - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
   - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
-- [ ] **Berikutnya (opsional):** filter lowongan berdasarkan tag, full-text search
+- [ ] **Berikutnya (opsional):** full-text search

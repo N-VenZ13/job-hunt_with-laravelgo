@@ -29,6 +29,7 @@ class JobListingIndexRequest extends FormRequest
             'location' => ['nullable', 'string', 'max:100'],
             'remote' => ['nullable', Rule::in(array_keys(JobListing::REMOTE_TYPES))],
             'level' => ['nullable', Rule::in(array_keys(JobListing::LEVELS))],
+            'tag' => ['nullable', 'string', 'max:50', Rule::exists('tags', 'slug')],
         ];
     }
 }
