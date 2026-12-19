@@ -26,6 +26,7 @@ class JobListingIndexRequest extends FormRequest
     {
         return [
             'q' => ['nullable', 'string', 'max:100'],
+            'in_description' => ['nullable', 'boolean'],
             'location' => ['nullable', 'string', 'max:100'],
             'remote' => ['nullable', Rule::in(array_keys(JobListing::REMOTE_TYPES))],
             'level' => ['nullable', Rule::in(array_keys(JobListing::LEVELS))],
