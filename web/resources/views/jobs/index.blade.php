@@ -7,6 +7,11 @@
             <input id="q" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100"
                    placeholder="Judul atau perusahaan, misalnya Backend"
                    class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none">
+            <label class="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                <input type="checkbox" name="in_description" value="1" class="rounded border-slate-300"
+                       @checked($filters['in_description'] ?? false)>
+                Cari juga di deskripsi
+            </label>
         </div>
         <div class="sm:col-span-3">
             <label for="location" class="block text-xs font-medium text-slate-600">Lokasi</label>
@@ -61,7 +66,10 @@
 
     <div class="mt-6 flex items-center justify-between gap-4 text-sm">
         <p class="whitespace-nowrap text-slate-500">{{ number_format($jobs->total(), 0, ',', '.') }} lowongan</p>
-        @if (array_filter($filters))
+        @if ($inDescription)
+            {{-- Alerts search title and company only; saving here would silently drop the choice. --}}
+            <p class="text-right text-xs text-slate-500">Pencarian di deskripsi tidak bisa disimpan sebagai alert.</p>
+        @elseif (array_filter(Arr::except($filters, 'in_description')))
             {{-- Guests are sent to login first and come back to this form afterwards. --}}
             <a href="{{ route('alerts.create', array_filter([
                     'keyword' => $filters['q'] ?? null,
@@ -76,6 +84,10 @@
     @if ($jobs->isEmpty())
         <div class="mt-3 rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
             Belum ada lowongan yang cocok. Coba kata kunci lain atau kurangi filter.
+            @if (filled($filters['q'] ?? null) && ! $inDescription)
+                <a href="{{ route('jobs.index', [...array_filter($filters), 'in_description' => 1]) }}"
+                   class="mt-2 block font-medium text-sky-700 hover:underline">Cari "{{ $filters['q'] }}" juga di deskripsi</a>
+            @endif
         </div>
     @else
         <ul class="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">

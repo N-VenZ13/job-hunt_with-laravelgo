@@ -6,7 +6,7 @@
 
 Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
 
-> **Status:** Ketiga tahap selesai: MVP (pengumpulan, normalisasi, pencarian), fitur pengguna (akun, alert, tracker, email harian), dan pembeda (auto-tagging stack, statistik, status sumber, benchmark). Yang masih terbuka ada di [Roadmap](#roadmap).
+> **Status:** Ketiga tahap selesai: MVP (pengumpulan, normalisasi, pencarian), fitur pengguna (akun, alert, tracker, email harian), dan pembeda (auto-tagging stack, statistik, status sumber, benchmark). Rinciannya ada di [Roadmap](#roadmap).
 
 ## Arsitektur
 
@@ -61,7 +61,8 @@ flowchart LR
 | Autentikasi dengan Laravel Fortify, tampilan Blade sendiri | Logika login, reset password, dan rate limit memakai package resmi yang masih dirawat; tampilan tetap di tangan kita. Breeze tidak dipakai karena sudah tidak dikembangkan sejak Laravel 12 |
 | Email alert: satu email ringkasan per pengguna per hari, dikirim lewat queue | Perintah terjadwal hanya menitipkan satu job per pengguna ke queue; worker yang mengirim. Email yang gagal dicoba ulang sendiri tanpa menghambat pengguna lain, dan pengguna dengan 10 alert tetap menerima satu email, bukan sepuluh |
 | Lowongan yang sudah dikirim dicatat di `job_alert_deliveries` (unik per alert + lowongan) | Job di queue bisa berjalan dua kali; catatan ini membuat pengiriman idempoten. Pencatatan dan pengiriman ada dalam satu transaksi, jadi kalau pengiriman gagal, retry mengirim lowongan yang sama |
-| Alert menyimpan teknologi sebagai `tag_id`, dan tag yang masih dipakai alert tidak bisa dihapus (`restrictOnDelete`) | Kata kunci hanya mencari di judul dan perusahaan, sedangkan teknologi biasanya disebut di deskripsi. Kalau penghapusan tag mengosongkan kolomnya, alert yang hanya berisi teknologi berubah menjadi alert tanpa filter dan mengirim semua lowongan baru |
+| Pencarian memakai full-text search PostgreSQL: kolom `search_vector` (*generated column*, indeks GIN) dengan bobot judul, perusahaan, dan deskripsi | PostgreSQL mengisi kolomnya sendiri, jadi fetcher Go tidak perlu tahu. Bobot membuat satu kolom cukup untuk pencarian dengan dan tanpa deskripsi. Kamus `simple` dipakai karena kamus `english` menyamakan "developer" dengan "development" (cocok dengan 100 dari 119 lowongan). Garis miring diganti spasi karena "PHP/Laravel" dibaca PostgreSQL sebagai satu alamat file |
+| Alert menyimpan teknologi sebagai `tag_id`, dan tag yang masih dipakai alert tidak bisa dihapus (`restrictOnDelete`) | Kata kunci alert hanya mencari di judul dan perusahaan, sedangkan teknologi biasanya disebut di deskripsi. Kalau penghapusan tag mengosongkan kolomnya, alert yang hanya berisi teknologi berubah menjadi alert tanpa filter dan mengirim semua lowongan baru |
 | Izin email per sumber lewat kolom `sources.allow_email`, bawaannya mati | Sumber baru tidak ikut email sebelum ketentuannya dicek. Lupa mengatur seeder berarti tidak ada email, bukan email yang melanggar ketentuan sumber |
 | "Skill paling dicari" diurutkan menurut jumlah perusahaan, bukan jumlah lowongan | Satu perusahaan bisa membuka puluhan posisi dengan stack yang sama (di data kita, satu perusahaan menyumbang separuh lowongan); menghitung perusahaan membuat urutannya tidak didominasi satu pemberi kerja. Jumlah lowongan tetap ditampilkan |
 | Statistik dihitung di database (`GROUP BY`) tanpa cache | Beberapa query agregasi kecil yang dibantu index; cache baru ditambahkan kalau terbukti lambat |
@@ -156,7 +157,7 @@ Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNA
 
 Halaman yang tersedia:
 
-- `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci (judul atau perusahaan, tidak membedakan huruf besar/kecil), filter lokasi, tipe kerja (remote/hybrid/on-site), level, dan teknologi. Tag teknologi di setiap lowongan bisa diklik untuk mempersempit hasil. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
+- `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci mencocokkan setiap kata di judul atau perusahaan, dengan urutan bebas; centang "Cari juga di deskripsi" memperluasnya, dan lowongan yang cocok di judul atau perusahaan tetap tampil lebih dulu. Ada juga filter lokasi, tipe kerja (remote/hybrid/on-site), level, dan teknologi. Tag teknologi di setiap lowongan bisa diklik untuk mempersempit hasil. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
 - `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
 
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
@@ -196,7 +197,7 @@ Tautan di email dibuat dari `APP_URL`, jadi sesuaikan nilainya dengan alamat web
 
 #### Test
 
-Feature test Laravel memakai PostgreSQL, bukan SQLite, karena skemanya memakai fitur khas PostgreSQL (`ILIKE`, CHECK constraint, `jsonb`). Database test-nya terpisah dari milik test Go:
+Feature test Laravel memakai PostgreSQL, bukan SQLite, karena skemanya memakai fitur khas PostgreSQL (full-text search, `ILIKE`, CHECK constraint, `jsonb`). Database test-nya terpisah dari milik test Go:
 
 ```bash
 # sekali saja, sebagai superuser postgres
@@ -321,7 +322,7 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Pengalaman minimal dibaca dari penyebutan pertama di deskripsi; kalau syarat utamanya ditulis dengan cara lain, angka yang terbaca bisa kurang tepat (misalnya "Proven years of experience, with at least 2 years managing" terbaca 2 tahun).
 - Auto-tagging berbasis pola teks: teknologi yang disebut sebagai "nilai plus" ikut terhitung, dan "Go" di kalimat biasa ("experience with Go and Python") bisa terlewat. Bahasa satu huruf (C, R) sengaja tidak dideteksi. Lowongan yang ditemukan di beberapa sumber memakai tag dari sumber yang terakhir menyimpannya.
 - Hanya satu teknologi yang bisa dipilih sekaligus, baik di daftar maupun di alert. "Laravel atau PHP" butuh dua alert, dan lowongan yang cocok dengan keduanya muncul di dua bagian email.
-- Pencarian mencocokkan kata kunci sebagai satu frasa utuh (`ILIKE`): "laravel junior" tidak menemukan judul "Junior Laravel Developer". Full-text search PostgreSQL direncanakan setelah data bertambah.
+- Pencarian mencocokkan awal kata ("lara" menemukan "Laravel"), bukan bagian tengahnya ("script" tidak menemukan "JavaScript"), dan salah ketik tidak dikoreksi. Kata yang sangat pendek harus sama persis, jadi "go" tidak menemukan "Golang". "C++" dan "C#" sama-sama terbaca sebagai "c". Untuk teknologi, filter tag lebih tepat. Pencarian di deskripsi tidak bisa disimpan sebagai alert.
 
 ## Roadmap
 
@@ -338,4 +339,4 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
   - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
   - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
-- [ ] **Berikutnya (opsional):** full-text search
+- [x] **Setelah Tahap 3:** filter teknologi di daftar dan alert, full-text search

@@ -39,6 +39,9 @@ class JobListing extends Model
 
     public const DESCRIPTION_EXCERPT_LENGTH = 600;
 
+    // search_vector is filled by PostgreSQL, see its migration.
+    private const MATCHES_WORDS = "job_listings.search_vector @@ to_tsquery('simple', ?)";
+
     private const SALARY_PERIODS = [
         'hour' => 'jam',
         'month' => 'bulan',
@@ -127,21 +130,28 @@ class JobListing extends Model
         $query->whereNull('closed_at');
     }
 
+    /**
+     * Listings that contain every word of $term, in any order, in the title
+     * or company, and optionally in the description.
+     */
     #[Scope]
-    protected function search(Builder $query, ?string $term): void
+    protected function search(Builder $query, ?string $term, bool $inDescription = false): void
     {
         if (blank($term)) {
             return;
         }
 
-        $pattern = '%'.self::escapeLike(trim($term)).'%';
+        $query->whereRaw(self::MATCHES_WORDS, [self::toSearchQuery($term, $inDescription ? '' : 'AB')]);
+    }
 
-        // Eloquent already wraps a scope's wheres in parentheses, but the
-        // explicit group keeps this correct if the code is ever moved out of
-        // a scope, where a bare OR would bypass every other filter.
-        $query->where(fn (Builder $q) => $q
-            ->whereLike('title', $pattern)
-            ->orWhereLike('company', $pattern));
+    /**
+     * Puts title and company matches first. Only useful for a search that
+     * includes the description, where a word mentioned in passing counts too.
+     */
+    #[Scope]
+    protected function titleMatchesFirst(Builder $query, ?string $term): void
+    {
+        $query->orderByRaw('('.self::MATCHES_WORDS.') desc', [self::toSearchQuery((string) $term, 'AB')]);
     }
 
     #[Scope]
@@ -227,6 +237,29 @@ class JobListing extends Model
             $this->min_experience_years === 0 => 'Terbuka untuk fresh graduate',
             default => "Min. {$this->min_experience_years} thn pengalaman",
         });
+    }
+
+    /**
+     * User input as a tsquery: "php junior" becomes 'php':*AB & 'junior':*AB.
+     * $weights limits where a word may be found; empty means anywhere.
+     *
+     * Quoting each word makes PostgreSQL read it as text, never as an
+     * operator, and split it the same way it split the listings ("node.js").
+     */
+    private static function toSearchQuery(string $term, string $weights): string
+    {
+        // Slashes as in the migration; \p{C} are control characters.
+        // Invalid UTF-8 makes preg_split return false: nothing to search for.
+        $words = preg_split('#[\s/\p{C}]+#u', $term, flags: PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return implode(' & ', array_map(function (string $word) use ($weights): string {
+            // "lara" should find "Laravel", but "go" should not find "Google"
+            // and "C++", which PostgreSQL reduces to "c", not every c-word.
+            $prefix = mb_strlen(preg_replace('/[^\p{L}\p{N}]/u', '', $word)) >= 3 ? '*' : '';
+            $flags = $prefix.$weights;
+
+            return "'".str_replace(['\\', "'"], ['\\\\', "''"], $word)."'".($flags === '' ? '' : ":{$flags}");
+        }, $words));
     }
 
     /**

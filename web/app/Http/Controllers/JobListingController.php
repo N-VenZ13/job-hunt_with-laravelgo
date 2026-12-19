@@ -17,10 +17,12 @@ class JobListingController extends Controller
     public function index(JobListingIndexRequest $request): View
     {
         $filters = $request->validated();
+        $term = $filters['q'] ?? null;
+        $inDescription = filled($term) && ($filters['in_description'] ?? false);
 
         $jobs = JobListing::query()
             ->open()
-            ->search($filters['q'] ?? null)
+            ->search($term, $inDescription)
             ->location($filters['location'] ?? null)
             ->remoteType($filters['remote'] ?? null)
             ->level($filters['level'] ?? null)
@@ -30,6 +32,7 @@ class JobListingController extends Controller
             ->when($request->user(), fn ($query, $user) => $query->with([
                 'applications' => fn ($q) => $q->whereBelongsTo($user),
             ]))
+            ->when($inDescription, fn ($query) => $query->titleMatchesFirst($term))
             ->newestFirst()
             ->paginate(self::PER_PAGE)
             ->withQueryString();
@@ -37,6 +40,7 @@ class JobListingController extends Controller
         return view('jobs.index', [
             'jobs' => $jobs,
             'filters' => $filters,
+            'inDescription' => $inDescription,
             'tags' => $this->tagOptions($filters['tag'] ?? null),
         ]);
     }

@@ -55,9 +55,6 @@ class JobListingIndexTest extends TestCase
 
     public function test_search_does_not_bring_back_closed_or_filtered_out_listings(): void
     {
-        // If the OR were ever left ungrouped, the SQL would become
-        // "(closed_at IS NULL AND title ILIKE x) OR (company ILIKE x AND level = 'junior')"
-        // and this closed junior listing would match the second half.
         JobListing::factory()->fromSource($this->source)->closed()
             ->create(['title' => 'Closed Role', 'company' => 'Laravel Shop', 'level' => 'junior']);
         $this->listing(['title' => 'Senior Role', 'company' => 'Laravel Shop', 'level' => 'senior']);
@@ -70,11 +67,11 @@ class JobListingIndexTest extends TestCase
 
     public function test_like_wildcards_typed_by_the_user_are_matched_literally(): void
     {
-        $this->listing(['title' => '100% Remote Developer']);
-        $this->listing(['title' => 'Backend Developer']);
+        $this->listing(['title' => 'Remote Developer', 'location' => '100% Remote']);
+        $this->listing(['title' => 'Backend Developer', 'location' => 'Jakarta']);
 
-        $this->get(route('jobs.index', ['q' => '%']))
-            ->assertSee('100% Remote Developer')
+        $this->get(route('jobs.index', ['location' => '%']))
+            ->assertSee('Remote Developer')
             ->assertDontSee('Backend Developer');
     }
 
