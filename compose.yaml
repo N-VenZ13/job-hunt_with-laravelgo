@@ -1,0 +1,118 @@
+# Runs the whole project: docker compose up -d --build
+# See "Menjalankan dengan Docker" in README.md for the first-time setup.
+name: jobhunt
+
+# Website, queue worker, scheduler and migrations are the same image with a
+# different command.
+x-laravel: &laravel
+  build: ./web
+  image: jobhunt-web
+  environment:
+    APP_NAME: Job Hunt
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${APP_KEY:-}
+    APP_URL: http://localhost:${WEB_PORT:-8000}
+    APP_LOCALE: id
+    APP_FALLBACK_LOCALE: en
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_DATABASE: jobhunt
+    DB_USERNAME: jobhunt
+    DB_PASSWORD: ${DB_PASSWORD:?Fill in DB_PASSWORD in .env first}
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    # To the container output, so `docker compose logs` shows it. That
+    # includes emails: nothing is really sent.
+    LOG_CHANNEL: stderr
+    MAIL_MAILER: log
+  restart: unless-stopped
+
+# Everything waits until the tables exist.
+x-after-migrate: &after-migrate
+  migrate:
+    condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: jobhunt
+      POSTGRES_DB: jobhunt
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Fill in DB_PASSWORD in .env first}
+    volumes:
+      # Since version 18 the image keeps its data in a folder below this one.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the image creates the database, a temporary server
+      # already answers on the local socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "jobhunt", "-d", "jobhunt"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Runs once on every start, then exits. Both commands are safe to repeat.
+  migrate:
+    <<: *laravel
+    command:
+      - sh
+      - -c
+      - |
+        if [ -z "$$APP_KEY" ]; then
+          echo "APP_KEY is empty. See .env.example for how to make one." >&2
+          exit 1
+        fi
+        php artisan migrate --force && php artisan db:seed --force
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  web:
+    <<: *laravel
+    ports:
+      # Only reachable from this computer.
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    depends_on: *after-migrate
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  queue:
+    <<: *laravel
+    command: ["php", "artisan", "queue:work", "--max-time=3600"]
+    depends_on: *after-migrate
+    healthcheck:
+      disable: true
+
+  scheduler:
+    <<: *laravel
+    command: ["php", "artisan", "schedule:work"]
+    depends_on: *after-migrate
+    healthcheck:
+      disable: true
+
+  fetcher:
+    build: ./fetcher
+    image: jobhunt-fetcher
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: jobhunt
+      DB_USERNAME: jobhunt
+      DB_PASSWORD: ${DB_PASSWORD:?Fill in DB_PASSWORD in .env first}
+      DB_SSLMODE: disable
+      FETCH_INTERVAL: ${FETCH_INTERVAL:-1h}
+    depends_on: *after-migrate
+    restart: unless-stopped
+
+volumes:
+  db-data:

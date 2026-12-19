@@ -111,3 +111,52 @@ jobs:
         env:
           DB_DATABASE: jobhunt
           TEST_DB_DATABASE: jobhunt_test
+
+  # Follows the README steps on an empty machine, then pushes one listing
+  # through the whole system: table, fetcher, website.
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write .env
+        run: |
+          cp .env.example .env
+          sed -i "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 16)|" .env
+      - run: docker compose build
+      - name: Make the app key
+        run: |
+          key=$(docker compose run --rm --no-deps -T web php artisan key:generate --show)
+          sed -i "s|^APP_KEY=.*|APP_KEY=$key|" .env
+      # Without the fetcher: the real sources must not get requests on every
+      # push, their terms allow only a few a day.
+      - run: docker compose up --detach web queue scheduler
+      - name: Wait for the website
+        run: curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "$SITE/up"
+      - name: The page and its CSS load
+        run: |
+          curl -fsS "$SITE/" -o page.html
+          css=$(grep -oE 'http://localhost:8000/build/assets/[^"]+\.css' page.html | head -1)
+          curl -fsS -o /dev/null "$css"
+      - name: A manual listing reaches the website
+        run: |
+          docker compose exec -T db psql -v ON_ERROR_STOP=1 -U jobhunt -d jobhunt <<'SQL'
+          UPDATE sources SET is_active = (key = 'manual');
+          INSERT INTO manual_listings (title, company, location, description, url, expires_at, created_at, updated_at)
+          VALUES ('Compose Check Developer', 'Contoh Digital', 'Palembang', 'Laravel', 'https://example.com', now() + interval '1 day', now(), now());
+          SQL
+          docker compose run --rm fetcher -once
+          curl -fsS "$SITE/?location=Palembang" | grep -q 'Compose Check Developer'
+      - name: Data survives new containers
+        run: |
+          docker compose down
+          docker compose up --detach web queue scheduler
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "$SITE/up"
+          curl -fsS "$SITE/?location=Palembang" | grep -q 'Compose Check Developer'
+      - name: The background services are running
+        run: test "$(docker compose ps --status running --quiet queue scheduler | wc -l)" -eq 2
+      - if: always()
+        run: docker compose ps --all && docker compose images && docker compose logs --no-color --tail 60
