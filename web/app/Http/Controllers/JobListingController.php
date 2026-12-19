@@ -77,6 +77,6 @@ class JobListingController extends Controller
             ->whereHas('jobListings', fn ($q) => $q->open())
             ->when($current, fn ($q) => $q->orWhere('slug', $current))
             ->orderBy('name')
-            ->get(['slug', 'name']);
+            ->get(['id', 'slug', 'name']);
     }
 }

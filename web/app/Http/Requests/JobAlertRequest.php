@@ -36,6 +36,7 @@ class JobAlertRequest extends FormRequest
             'location' => ['nullable', 'string', 'max:100'],
             'remote_type' => ['nullable', Rule::in(array_keys(JobListing::REMOTE_TYPES))],
             'level' => ['nullable', Rule::in(array_keys(JobListing::LEVELS))],
+            'tag_id' => ['nullable', 'integer', Rule::exists('tags', 'id')],
             'is_active' => ['boolean'],
         ];
     }
@@ -45,6 +46,7 @@ class JobAlertRequest extends FormRequest
         return [
             'keyword' => 'kata kunci',
             'remote_type' => 'tipe kerja',
+            'tag_id' => 'teknologi',
         ];
     }
 
@@ -58,7 +60,7 @@ class JobAlertRequest extends FormRequest
                 $filters = array_filter($this->only(JobAlert::FILTERS), filled(...));
 
                 if ($filters === []) {
-                    $validator->errors()->add('filters', 'Isi minimal satu: kata kunci, lokasi, tipe kerja, atau level.');
+                    $validator->errors()->add('filters', 'Isi minimal satu: kata kunci, lokasi, tipe kerja, level, atau teknologi.');
                 }
             },
         ];

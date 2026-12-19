@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\JobAlertRequest;
 use App\Models\JobAlert;
+use App\Models\Tag;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -28,7 +30,7 @@ class JobAlertController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         return view('alerts.index', [
-            'alerts' => $request->user()->jobAlerts()->orderBy('id')->get(),
+            'alerts' => $request->user()->jobAlerts()->with('tag')->orderBy('id')->get(),
             'canCreate' => $request->user()->can('create', JobAlert::class),
         ]);
     }
@@ -42,7 +44,7 @@ class JobAlertController extends Controller implements HasMiddleware
     {
         $prefill = array_filter($request->only(JobAlert::FILTERS), is_string(...));
 
-        return view('alerts.create', ['alert' => new JobAlert($prefill)]);
+        return view('alerts.create', ['alert' => new JobAlert($prefill), 'tags' => $this->tagOptions()]);
     }
 
     public function store(JobAlertRequest $request): RedirectResponse
@@ -54,7 +56,7 @@ class JobAlertController extends Controller implements HasMiddleware
 
     public function edit(JobAlert $alert): View
     {
-        return view('alerts.edit', ['alert' => $alert]);
+        return view('alerts.edit', ['alert' => $alert, 'tags' => $this->tagOptions()]);
     }
 
     public function update(JobAlertRequest $request, JobAlert $alert): RedirectResponse
@@ -69,5 +71,16 @@ class JobAlertController extends Controller implements HasMiddleware
         $alert->delete();
 
         return to_route('alerts.index')->with('status', 'Alert dihapus.');
+    }
+
+    /**
+     * Every tag, unlike the job list, which offers only tags with open
+     * listings: an alert waits for listings that do not exist yet.
+     *
+     * @return Collection<int, Tag>
+     */
+    private function tagOptions(): Collection
+    {
+        return Tag::query()->orderBy('name')->get(['id', 'name']);
     }
 }

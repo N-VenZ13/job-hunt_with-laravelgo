@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\JobAlert;
+use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class JobAlertTest extends TestCase
@@ -78,7 +81,7 @@ class JobAlertTest extends TestCase
     {
         $this->actingAs(User::factory()->create())
             ->post(route('alerts.store'), ['keyword' => '   ', 'location' => '', 'is_active' => '1'])
-            ->assertSessionHasErrors(['filters' => 'Isi minimal satu: kata kunci, lokasi, tipe kerja, atau level.']);
+            ->assertSessionHasErrors(['filters' => 'Isi minimal satu: kata kunci, lokasi, tipe kerja, level, atau teknologi.']);
 
         $this->assertDatabaseCount('job_alerts', 0);
     }
@@ -93,6 +96,93 @@ class JobAlertTest extends TestCase
             ])->assertSessionHasErrors(['keyword', 'remote_type', 'level']);
 
         $this->assertDatabaseCount('job_alerts', 0);
+    }
+
+    public function test_a_technology_alone_is_enough_for_an_alert(): void
+    {
+        $user = User::factory()->create();
+        $tag = Tag::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('alerts.store'), ['keyword' => '', 'tag_id' => (string) $tag->id, 'is_active' => '1'])
+            ->assertRedirect(route('alerts.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('job_alerts', ['user_id' => $user->id, 'keyword' => null, 'tag_id' => $tag->id]);
+    }
+
+    public function test_an_unknown_technology_is_rejected(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (['999999', 'laravel', ['1']] as $value) {
+            $this->actingAs($user)
+                ->post(route('alerts.store'), ['keyword' => 'Backend', 'tag_id' => $value])
+                ->assertSessionHasErrors('tag_id');
+        }
+
+        $this->assertDatabaseCount('job_alerts', 0);
+    }
+
+    public function test_the_form_offers_every_technology_and_selects_the_current_one(): void
+    {
+        // Neither has a listing: an alert waits for ones still to come.
+        $go = Tag::factory()->create(['name' => 'Go']);
+        $laravel = Tag::factory()->create(['name' => 'Laravel']);
+        $alert = JobAlert::factory()->for($laravel)->create();
+
+        $this->actingAs($alert->user);
+
+        foreach ([route('alerts.create', ['tag_id' => $laravel->id]), route('alerts.edit', $alert)] as $url) {
+            $this->get($url)
+                ->assertSeeHtml('<option value="'.$laravel->id.'" selected')
+                ->assertSeeHtml('<option value="'.$go->id.'" >Go');
+        }
+
+        // A failed validation keeps what the user picked, not what was saved.
+        $this->from(route('alerts.edit', $alert))
+            ->followingRedirects()
+            ->put(route('alerts.update', $alert), ['keyword' => str_repeat('a', 101), 'tag_id' => (string) $go->id])
+            ->assertSeeHtml('<option value="'.$go->id.'" selected')
+            ->assertSeeHtml('<option value="'.$laravel->id.'" >Laravel');
+    }
+
+    public function test_the_technology_can_be_cleared_again(): void
+    {
+        $alert = JobAlert::factory()->for(Tag::factory())->create(['keyword' => 'Backend']);
+
+        $this->actingAs($alert->user)
+            ->put(route('alerts.update', $alert), ['keyword' => 'Backend', 'tag_id' => ''])
+            ->assertRedirect(route('alerts.index'));
+
+        $this->assertNull($alert->fresh()->tag_id);
+    }
+
+    public function test_the_index_names_the_technology_without_a_query_per_alert(): void
+    {
+        $user = User::factory()->create();
+        $tag = Tag::factory()->create(['slug' => 'laravel', 'name' => 'Laravel']);
+        JobAlert::factory()->count(3)->for($user)->for($tag)->create(['keyword' => 'Backend', 'location' => null, 'level' => null]);
+
+        DB::enableQueryLog();
+        $this->actingAs($user)->get(route('alerts.index'))
+            ->assertSee('Backend · Laravel')
+            ->assertSee(e(route('jobs.index', ['q' => 'Backend', 'tag' => 'laravel'])), false);
+
+        $tagQueries = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'from "tags"'));
+        $this->assertCount(1, $tagQueries);
+    }
+
+    public function test_a_technology_used_by_an_alert_cannot_be_deleted(): void
+    {
+        // Otherwise a tag-only alert would be left without any filter and
+        // match every new listing.
+        $tag = Tag::factory()->create();
+        JobAlert::factory()->for($tag)->create(['keyword' => null, 'location' => null, 'level' => null]);
+
+        $this->expectException(QueryException::class);
+
+        $tag->delete();
     }
 
     public function test_a_user_can_have_at_most_ten_alerts(): void

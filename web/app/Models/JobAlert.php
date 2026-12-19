@@ -11,13 +11,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['keyword', 'location', 'remote_type', 'level', 'is_active'])]
+#[Fillable(['keyword', 'location', 'remote_type', 'level', 'tag_id', 'is_active'])]
 class JobAlert extends Model
 {
     /** @use HasFactory<JobAlertFactory> */
     use HasFactory;
 
-    public const FILTERS = ['keyword', 'location', 'remote_type', 'level'];
+    public const FILTERS = ['keyword', 'location', 'remote_type', 'level', 'tag_id'];
 
     // Each active alert is a section of the user's daily email.
     public const MAX_PER_USER = 10;
@@ -35,6 +35,7 @@ class JobAlert extends Model
     protected function casts(): array
     {
         return [
+            'tag_id' => 'integer',
             'is_active' => 'boolean',
         ];
     }
@@ -45,6 +46,14 @@ class JobAlert extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<Tag, $this>
+     */
+    public function tag(): BelongsTo
+    {
+        return $this->belongsTo(Tag::class);
     }
 
     /**
@@ -62,6 +71,7 @@ class JobAlert extends Model
             ->location($this->location)
             ->remoteType($this->remote_type)
             ->level($this->level)
+            ->tagged($this->tag?->slug)
             ->where('job_listings.first_seen_at', '>=', now()->subDays(self::NEW_WITHIN_DAYS))
             // A listing found on several sources is fine if one of them allows email.
             ->whereHas('sources', fn (Builder $q) => $q->where('sources.allow_email', true))
@@ -86,11 +96,12 @@ class JobAlert extends Model
             'location' => $this->location,
             'remote' => $this->remote_type,
             'level' => $this->level,
+            'tag' => $this->tag?->slug,
         ]);
     }
 
     /**
-     * For example "Laravel · Palembang · Remote · Junior".
+     * For example "Backend · Palembang · Remote · Junior · Laravel".
      */
     protected function summary(): Attribute
     {
@@ -99,6 +110,7 @@ class JobAlert extends Model
             $this->location,
             JobListing::REMOTE_TYPES[$this->remote_type] ?? null,
             JobListing::LEVELS[$this->level] ?? null,
+            $this->tag?->name,
         ])));
     }
 }

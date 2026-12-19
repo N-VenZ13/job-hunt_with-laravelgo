@@ -5,7 +5,7 @@
         <div class="sm:col-span-3">
             <label for="q" class="block text-xs font-medium text-slate-600">Kata kunci</label>
             <input id="q" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100"
-                   placeholder="Judul atau perusahaan, misalnya Laravel"
+                   placeholder="Judul atau perusahaan, misalnya Backend"
                    class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none">
         </div>
         <div class="sm:col-span-3">
@@ -61,16 +61,14 @@
 
     <div class="mt-6 flex items-center justify-between gap-4 text-sm">
         <p class="whitespace-nowrap text-slate-500">{{ number_format($jobs->total(), 0, ',', '.') }} lowongan</p>
-        @if (filled($filters['tag'] ?? null))
-            {{-- Alerts have no tag field; saving one here would silently drop the filter. --}}
-            <p class="text-xs text-slate-500">Filter teknologi belum bisa disimpan sebagai alert.</p>
-        @elseif (array_filter($filters))
+        @if (array_filter($filters))
             {{-- Guests are sent to login first and come back to this form afterwards. --}}
             <a href="{{ route('alerts.create', array_filter([
                     'keyword' => $filters['q'] ?? null,
                     'location' => $filters['location'] ?? null,
                     'remote_type' => $filters['remote'] ?? null,
                     'level' => $filters['level'] ?? null,
+                    'tag_id' => $tags->firstWhere('slug', $filters['tag'] ?? null)?->id,
                 ])) }}" class="font-medium text-sky-700 hover:underline">Simpan pencarian ini sebagai alert</a>
         @endif
     </div>

@@ -7,6 +7,7 @@ use App\Mail\DailyAlertDigest;
 use App\Models\JobAlert;
 use App\Models\JobListing;
 use App\Models\Source;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -99,6 +100,29 @@ class DailyAlertEmailTest extends TestCase
         SendDailyAlertDigest::dispatchSync($alert->user);
 
         Mail::assertSent(DailyAlertDigest::class, fn (DailyAlertDigest $mail) => $mail->sections->sole()['listings']->modelKeys() === [$match->id]);
+    }
+
+    public function test_a_technology_alert_sends_only_listings_with_that_tag(): void
+    {
+        Mail::fake();
+        $laravel = Tag::factory()->create(['slug' => 'laravel', 'name' => 'Laravel']);
+        $go = Tag::factory()->create(['slug' => 'go', 'name' => 'Go']);
+        $alert = JobAlert::factory()->for($laravel)->create(['keyword' => null, 'location' => null, 'level' => 'junior']);
+
+        // The title does not say Laravel, which is why a keyword is not enough.
+        $match = $this->listing(['title' => 'Backend Developer', 'level' => 'junior']);
+        $match->tags()->attach([$laravel->id, $go->id]);
+        $this->listing(['title' => 'Senior Developer', 'level' => 'senior'])->tags()->attach($laravel);
+        $this->listing(['title' => 'Go Developer', 'level' => 'junior'])->tags()->attach($go);
+        $this->listing(['title' => 'Untagged Laravel Developer', 'level' => 'junior']);
+
+        SendDailyAlertDigest::dispatchSync($alert->user);
+
+        Mail::assertSent(DailyAlertDigest::class, function (DailyAlertDigest $mail) use ($match) {
+            $mail->assertSeeInHtml('Junior · Laravel');
+
+            return $mail->sections->sole()['listings']->modelKeys() === [$match->id];
+        });
     }
 
     public function test_listings_only_found_on_a_source_that_forbids_email_are_left_out(): void
