@@ -8,24 +8,25 @@ use App\Http\Controllers\StatsController;
 use App\Http\Controllers\StatusController;
 use Illuminate\Support\Facades\Route;
 
+// At most 18 digits: a longer number does not fit a PostgreSQL bigint, and
+// looking it up would be a database error instead of a 404.
+Route::patterns(array_fill_keys(['job', 'alert', 'application', 'listing'], '[0-9]{1,18}'));
+
 Route::get('/', [JobListingController::class, 'index'])->name('jobs.index');
-Route::get('/jobs/{job}', [JobListingController::class, 'show'])->whereNumber('job')->name('jobs.show');
+Route::get('/jobs/{job}', [JobListingController::class, 'show'])->name('jobs.show');
 Route::get('/stats', StatsController::class)->name('stats');
 Route::get('/status', StatusController::class)->name('status');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/jobs/{job}/track', [JobListingController::class, 'track'])->whereNumber('job')->name('jobs.track');
+    Route::get('/jobs/{job}/track', [JobListingController::class, 'track'])->name('jobs.track');
 
     Route::resource('alerts', JobAlertController::class)
-        ->except('show')
-        ->where(['alert' => '[0-9]+']);
+        ->except('show');
 
     Route::resource('applications', JobApplicationController::class)
-        ->only(['index', 'store', 'update', 'destroy'])
-        ->where(['application' => '[0-9]+']);
+        ->only(['index', 'store', 'update', 'destroy']);
 
     Route::resource('admin/listings', ManualListingController::class)
         ->names('admin.listings')
-        ->except('show')
-        ->where(['listing' => '[0-9]+']);
+        ->except('show');
 });
