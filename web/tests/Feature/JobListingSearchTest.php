@@ -188,8 +188,10 @@ class JobListingSearchTest extends TestCase
     public function test_alerts_ignore_the_description(): void
     {
         $source = Source::factory()->create(['allow_email' => true]);
-        JobListing::factory()->fromSource($source)->create(['title' => 'Data Analyst', 'description' => 'Work with the backend team.']);
-        $match = JobListing::factory()->fromSource($source)->create(['title' => 'Engineer, Backend (Junior)', 'description' => null]);
+        // The factory picks a random date, and alerts skip listings older than a week.
+        $recent = JobListing::factory()->fromSource($source)->state(['first_seen_at' => now()->subHour()]);
+        $recent->create(['title' => 'Data Analyst', 'description' => 'Junior role in the backend team.']);
+        $match = $recent->create(['title' => 'Engineer, Backend (Junior)', 'description' => null]);
         $alert = JobAlert::factory()->create(['keyword' => 'junior backend', 'location' => null, 'level' => null]);
 
         $this->assertSame([$match->id], $alert->newMatches()->pluck('id')->all());
