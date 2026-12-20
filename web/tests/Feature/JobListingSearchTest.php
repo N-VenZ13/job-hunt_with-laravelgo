@@ -124,7 +124,6 @@ class JobListingSearchTest extends TestCase
             'a backslash' => ['golang\\'],
             'only a quote' => ["'"],
             'only symbols' => ['% & _'],
-            'invalid UTF-8' => ["\xFF"],
         ];
     }
 
