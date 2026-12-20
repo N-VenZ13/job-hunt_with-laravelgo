@@ -8,6 +8,16 @@ Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, 
 
 > **Status:** Ketiga tahap selesai: MVP (pengumpulan, normalisasi, pencarian), fitur pengguna (akun, alert, tracker, email harian), dan pembeda (auto-tagging stack, statistik, status sumber, benchmark). Rinciannya ada di [Roadmap](#roadmap).
 
+## Tampilan
+
+![Daftar lowongan dengan filter level junior dan lokasi Jakarta](docs/images/job-list.png)
+
+| Statistik | Status sumber |
+|---|---|
+| ![Halaman statistik: skill paling dicari menurut jumlah perusahaan](docs/images/stats.png) | ![Halaman status: kesehatan, keberhasilan, dan durasi setiap sumber](docs/images/source-status.png) |
+
+Data asli dari sumber-sumber di bawah, diambil 20 Desember 2026.
+
 ## Arsitektur
 
 Project ini terdiri dari dua aplikasi yang berbagi satu database PostgreSQL.
@@ -74,6 +84,7 @@ flowchart LR
 ```
 .
 ├── compose.yaml              # Semua bagian dalam container
+├── docs/images/              # Tangkapan layar untuk README
 ├── web/                      # Aplikasi Laravel: website, migration, seeder
 │   ├── app/Models/           # JobListing, Source, Tag, JobAlert, JobApplication
 │   ├── app/Queries/          # Query statistik dan status sumber (agregasi di PostgreSQL)
