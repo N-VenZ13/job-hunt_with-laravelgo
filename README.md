@@ -245,7 +245,7 @@ Cara kerja satu putaran:
 
 Setiap kegagalan dicatat dengan jenisnya di `fetch_logs.error_kind` (`timeout`, `unreachable`, `rate_limited`, `server_error`, `http_error`, `bad_response`, `no_listings`, `save_failed`, `cancelled`, `internal`). Adapter membungkus status HTTP sebagai `source.StatusError` dan data yang tidak bisa dibaca sebagai `source.ErrBadResponse`, lalu runner menentukan jenisnya dengan `errors.Is`/`errors.As`.
 
-Hasil kosong dari sumber dianggap gagal dan tidak disimpan, karena menyimpan daftar kosong akan menutup semua lowongan sumber itu. Akibatnya, sumber yang benar-benar tidak punya lowongan akan tercatat gagal.
+Hasil kosong dari sumber dianggap gagal dan tidak disimpan, karena menyimpan daftar kosong akan menutup semua lowongan sumber itu. Pengecualiannya papan karier perusahaan yang masih berisi lowongan tetapi tidak ada yang IT: adapter mengembalikan `source.ErrNoITRoles`, lalu runner mencatatnya berhasil dan menutup lowongan lama sumber itu. Tanda ini hanya dikirim kalau semua lowongan di papan itu terbaca. Papan yang benar-benar kosong tetap tercatat gagal, karena tidak bisa dibedakan dari gangguan.
 
 #### Benchmark: paralel vs berurutan
 

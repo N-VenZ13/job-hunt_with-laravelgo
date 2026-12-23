@@ -38,7 +38,8 @@ const (
 // ErrNoListings is returned when a source yields nothing usable. Saving an
 // empty batch would close every listing of that source, which is far more
 // likely to be an outage or a format change than a real empty board.
-// Sources that implement source.MaybeEmpty are the exception.
+// The exceptions are sources that implement source.MaybeEmpty, and company
+// boards that report source.ErrNoITRoles.
 var ErrNoListings = errors.New("no usable listings")
 
 // Factory builds the adapter for one row of the sources table. board is
@@ -183,7 +184,8 @@ func (r *Runner) runOne(ctx context.Context, sourceID int64, key, name string, s
 	}()
 
 	raw, err := src.Fetch(ctx)
-	if err != nil {
+	mayBeEmpty := errors.Is(err, source.ErrNoITRoles)
+	if err != nil && !mayBeEmpty {
 		res.Err = fmt.Errorf("fetch: %w", err)
 		res.ErrKind = fetchErrorKind(err)
 		return res
@@ -205,12 +207,11 @@ func (r *Runner) runOne(ctx context.Context, sourceID int64, key, name string, s
 		}
 		jobs = append(jobs, j)
 	}
-	// Listings that were all rejected are still a failure, even here.
-	mayBeEmpty := false
 	if s, ok := src.(source.MaybeEmpty); ok {
-		mayBeEmpty = s.MayBeEmpty() && len(raw) == 0
+		mayBeEmpty = mayBeEmpty || s.MayBeEmpty()
 	}
-	if len(jobs) == 0 && !mayBeEmpty {
+	// Listings that were all rejected are a failure for every source.
+	if len(jobs) == 0 && (len(raw) > 0 || !mayBeEmpty) {
 		res.Err = ErrNoListings
 		res.ErrKind = KindNoListings
 		return res

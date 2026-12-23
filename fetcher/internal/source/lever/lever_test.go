@@ -170,3 +170,28 @@ func TestNewRejectsInvalidSites(t *testing.T) {
 		}
 	}
 }
+
+func TestFetchTellsABoardWithoutITRolesFromAnEmptyOne(t *testing.T) {
+	const sales = `{"id":"a1","text":"Account Manager","hostedUrl":"https://example.com/1"}`
+	tests := []struct {
+		name, body string
+		noITRoles  bool
+	}{
+		{"only other roles", `[` + sales + `,` + sales + `]`, true},
+		{"empty board", `[]`, false},
+		{"one posting is unreadable", `[` + sales + `,{"broken":true}` + `]`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := newServer(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(tt.body)) })
+
+			jobs, err := a.Fetch(context.Background())
+			if got := errors.Is(err, source.ErrNoITRoles); got != tt.noITRoles || len(jobs) != 0 {
+				t.Errorf("jobs = %d, err = %v, want ErrNoITRoles: %v", len(jobs), err, tt.noITRoles)
+			}
+			if !tt.noITRoles && err != nil {
+				t.Errorf("err = %v, want the runner to judge the empty result", err)
+			}
+		})
+	}
+}
