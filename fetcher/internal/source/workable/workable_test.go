@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/normalize"
+	"github.com/N-VenZ13/job-hunt_with-laravelgo/fetcher/internal/source"
 )
 
 const account = "acmefinance"
@@ -196,5 +197,30 @@ func TestMinIntervalIsAtMostFourTimesADay(t *testing.T) {
 	a, _ := New(http.DefaultClient, DefaultBaseURL, "test-agent", "ajaib")
 	if perDay := 24 * time.Hour / a.MinInterval(); perDay > 4 {
 		t.Errorf("MinInterval allows %d requests a day, want at most 4", perDay)
+	}
+}
+
+func TestFetchTellsABoardWithoutITRolesFromAnEmptyOne(t *testing.T) {
+	const sales = `{"shortcode":"A1","title":"Account Manager","url":"https://example.com/1"}`
+	tests := []struct {
+		name, body string
+		noITRoles  bool
+	}{
+		{"only other roles", `{"name":"Acme","jobs":[` + sales + `,` + sales + `]}`, true},
+		{"empty board", `{"name":"Acme","jobs":[]}`, false},
+		{"one posting is unreadable", `{"name":"Acme","jobs":[` + sales + `,{"broken":true}` + `]}`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := newServer(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(tt.body)) })
+
+			jobs, err := a.Fetch(context.Background())
+			if got := errors.Is(err, source.ErrNoITRoles); got != tt.noITRoles || len(jobs) != 0 {
+				t.Errorf("jobs = %d, err = %v, want ErrNoITRoles: %v", len(jobs), err, tt.noITRoles)
+			}
+			if !tt.noITRoles && err != nil {
+				t.Errorf("err = %v, want the runner to judge the empty result", err)
+			}
+		})
 	}
 }

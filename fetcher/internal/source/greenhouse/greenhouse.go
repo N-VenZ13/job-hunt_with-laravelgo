@@ -99,6 +99,7 @@ func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
 	}
 
 	jobs := make([]source.RawJob, 0, len(body.Jobs))
+	otherRoles := 0
 	for _, raw := range body.Jobs {
 		var j job
 		// One malformed item should not throw away the rest of the batch.
@@ -109,9 +110,13 @@ func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
 			continue
 		}
 		if !source.LooksLikeITRole(j.Title) {
+			otherRoles++
 			continue
 		}
 		jobs = append(jobs, a.toRawJob(j, raw))
+	}
+	if otherRoles > 0 && otherRoles == len(body.Jobs) {
+		return nil, fmt.Errorf("greenhouse %s: %w", a.board, source.ErrNoITRoles)
 	}
 	return jobs, nil
 }

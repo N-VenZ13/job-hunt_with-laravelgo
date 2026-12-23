@@ -17,6 +17,7 @@ type Source interface {
 	MinInterval() time.Duration
 
 	// Fetch returns the current listings. It must respect ctx cancellation.
+	// A company board without any IT role returns ErrNoITRoles.
 	Fetch(ctx context.Context) ([]RawJob, error)
 }
 

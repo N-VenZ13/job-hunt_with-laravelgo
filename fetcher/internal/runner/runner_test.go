@@ -423,3 +423,22 @@ func TestRunOnceSavesAnEmptyResultWhenTheSourceMayBeEmpty(t *testing.T) {
 		t.Errorf("err = %v, saved = %v, want ErrNoListings and nothing saved", results[0].Err, saved)
 	}
 }
+
+func TestRunOnceClosesListingsOfABoardWithoutITRoles(t *testing.T) {
+	src := &fakeSource{key: "a", every: time.Hour, fetch: func(context.Context) ([]source.RawJob, error) {
+		return nil, fmt.Errorf("greenhouse acme: %w", source.ErrNoITRoles)
+	}}
+	st := &fakeStore{sources: []store.Source{{ID: 1, Key: "a"}}}
+
+	results, err := newRunner(st, src).RunOnce(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Saving the empty batch is what closes the listings.
+	if jobs, saved := st.saved[1]; !saved || len(jobs) != 0 {
+		t.Errorf("saved = %v with %d jobs, want an empty batch", saved, len(jobs))
+	}
+	if results[0].Err != nil || st.logs[1].Err != nil || st.logs[1].ErrKind != "" {
+		t.Errorf("err = %v, log = %+v, want a successful fetch", results[0].Err, st.logs[1])
+	}
+}

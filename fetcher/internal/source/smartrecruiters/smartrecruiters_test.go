@@ -163,11 +163,18 @@ func TestFetchFollowsPages(t *testing.T) {
 		for i := range items {
 			items[i] = fmt.Sprintf(`{"id":"%d","name":"Sales %d"}`, n+i, n+i)
 		}
+		if n+count == 150 { // the only IT role is the very last posting
+			items[count-1] = `{"id":"x","name":"Data Engineer"}`
+		}
 		fmt.Fprintf(w, `{"totalFound":150,"content":[%s]}`, strings.Join(items, ","))
 	})
 
-	if _, err := a.Fetch(context.Background()); err != nil {
+	jobs, err := a.Fetch(context.Background())
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(jobs) != 1 || jobs[0].Title != "Data Engineer" {
+		t.Errorf("jobs = %+v, want the one from the second page", jobs)
 	}
 	if strings.Join(offsets, ",") != "0,100" {
 		t.Errorf("offsets requested = %v, want 0 then 100", offsets)
@@ -227,5 +234,45 @@ func TestNewRejectsInvalidCompanies(t *testing.T) {
 		if _, err := New(http.DefaultClient, DefaultBaseURL, "ua", c); err == nil {
 			t.Errorf("New(%q) should fail", c)
 		}
+	}
+}
+
+func TestFetchTellsABoardWithoutITRolesFromAnEmptyOne(t *testing.T) {
+	const sales = `{"id":"1","name":"Account Manager"}`
+	tests := []struct {
+		name, body string
+		noITRoles  bool
+	}{
+		{"only other roles", `{"totalFound":2,"content":[` + sales + `,` + sales + `]}`, true},
+		{"empty board", `{"totalFound":0,"content":[]}`, false},
+		{"one posting is unreadable", `{"totalFound":2,"content":[` + sales + `,{"broken":true}]}`, false},
+		{"the total is gone", `{"content":[` + sales + `]}`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := newServer(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(tt.body)) })
+
+			jobs, err := a.Fetch(context.Background())
+			if got := errors.Is(err, source.ErrNoITRoles); got != tt.noITRoles || len(jobs) != 0 {
+				t.Errorf("jobs = %d, err = %v, want ErrNoITRoles: %v", len(jobs), err, tt.noITRoles)
+			}
+			if !tt.noITRoles && err != nil {
+				t.Errorf("err = %v, want the runner to judge the empty result", err)
+			}
+		})
+	}
+}
+
+func TestABoardReadOnlyInPartIsNotCalledFreeOfITRoles(t *testing.T) {
+	a := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("offset") == "0" {
+			w.Write([]byte(`{"totalFound":2,"content":[{"id":"1","name":"Account Manager"}]}`))
+			return
+		}
+		w.Write([]byte(`{"totalFound":2,"content":[]}`)) // the second posting never arrives
+	})
+
+	if _, err := a.Fetch(context.Background()); errors.Is(err, source.ErrNoITRoles) {
+		t.Errorf("err = %v, but one of the two postings was never seen", err)
 	}
 }

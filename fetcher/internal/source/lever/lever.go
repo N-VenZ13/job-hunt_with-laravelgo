@@ -98,16 +98,24 @@ func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
 	}
 
 	jobs := make([]source.RawJob, 0, len(items))
+	otherRoles := 0
 	for _, raw := range items {
 		var p posting
 		// One malformed item should not throw away the rest of the batch.
 		if err := json.Unmarshal(raw, &p); err != nil {
 			continue
 		}
-		if p.ID == "" || p.Text == "" || p.HostedURL == "" || !source.LooksLikeITRole(p.Text) {
+		if p.ID == "" || p.Text == "" || p.HostedURL == "" {
+			continue
+		}
+		if !source.LooksLikeITRole(p.Text) {
+			otherRoles++
 			continue
 		}
 		jobs = append(jobs, toRawJob(p, raw))
+	}
+	if otherRoles > 0 && otherRoles == len(items) {
+		return nil, fmt.Errorf("lever %s: %w", a.site, source.ErrNoITRoles)
 	}
 	return jobs, nil
 }

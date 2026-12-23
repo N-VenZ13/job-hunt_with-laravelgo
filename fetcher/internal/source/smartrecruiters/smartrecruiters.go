@@ -103,14 +103,19 @@ type detail struct {
 var roleSections = []string{"jobDescription", "qualifications", "additionalInformation"}
 
 func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
-	postings, err := a.list(ctx)
+	postings, total, err := a.list(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	var jobs []source.RawJob
+	otherRoles := 0
 	for _, p := range postings {
-		if p.ID == "" || p.Name == "" || !source.LooksLikeITRole(p.Name) {
+		if p.ID == "" || p.Name == "" {
+			continue
+		}
+		if !source.LooksLikeITRole(p.Name) {
+			otherRoles++
 			continue
 		}
 		// All or nothing: a posting silently left out would look like it
@@ -121,24 +126,32 @@ func (a *Adapter) Fetch(ctx context.Context) ([]source.RawJob, error) {
 		}
 		jobs = append(jobs, a.toRawJob(d, raw))
 	}
+	// Compared with the total the API reports, not with what was read: a
+	// page that came back empty too early may have held the IT roles.
+	if otherRoles > 0 && otherRoles == total {
+		return nil, fmt.Errorf("smartrecruiters %s: %w", a.company, source.ErrNoITRoles)
+	}
 	return jobs, nil
 }
 
-func (a *Adapter) list(ctx context.Context) ([]posting, error) {
+// list returns the postings and how many the API says there are.
+func (a *Adapter) list(ctx context.Context) ([]posting, int, error) {
 	var all []posting
+	total := 0
 	for page := 0; page < maxPages; page++ {
 		endpoint := fmt.Sprintf("%s/v1/companies/%s/postings?limit=%d&offset=%d",
 			a.baseURL, url.PathEscape(a.company), pageSize, page*pageSize)
 		var body listResponse
 		if _, err := a.get(ctx, endpoint, &body); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		all = append(all, body.Content...)
-		if len(body.Content) == 0 || len(all) >= body.TotalFound {
-			return all, nil
+		total = body.TotalFound
+		if len(body.Content) == 0 || len(all) >= total {
+			break
 		}
 	}
-	return all, nil
+	return all, total, nil
 }
 
 func (a *Adapter) detail(ctx context.Context, id string) (detail, json.RawMessage, error) {
