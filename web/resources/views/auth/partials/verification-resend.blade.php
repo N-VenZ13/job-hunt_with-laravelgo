@@ -5,5 +5,5 @@
 
 <form method="POST" action="{{ route('verification.send') }}" class="mt-4">
     @csrf
-    <button type="submit" class="text-sm font-medium text-sky-700 hover:underline">Kirim ulang tautan verifikasi</button>
+    <button type="submit" class="text-sm font-medium text-brand hover:underline">Kirim ulang tautan verifikasi</button>
 </form>

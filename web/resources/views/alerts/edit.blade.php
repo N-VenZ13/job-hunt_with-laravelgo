@@ -3,8 +3,8 @@
 @section('title', 'Ubah alert')
 
 @section('content')
-    <div class="mx-auto max-w-xl rounded-lg border border-slate-200 bg-white p-6">
-        <h1 class="text-xl font-bold text-slate-900">Ubah alert</h1>
+    <div class="mx-auto max-w-xl rounded-lg border border-line bg-white p-6">
+        <h1 class="text-xl font-bold text-ink">Ubah alert</h1>
 
         @include('alerts._form', [
             'action' => route('alerts.update', $alert),

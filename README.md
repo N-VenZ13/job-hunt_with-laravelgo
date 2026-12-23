@@ -1,10 +1,10 @@
-# Job Hunt
+# Nol Tahun
 
 [![Tests](https://github.com/N-VenZ13/job-hunt_with-laravelgo/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/N-VenZ13/job-hunt_with-laravelgo/actions/workflows/tests.yml)
 
 > Semua lowongan developer junior, satu tempat, tanpa buka 10 website.
 
-Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
+Nol Tahun mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
 
 > **Status:** Ketiga tahap selesai: MVP (pengumpulan, normalisasi, pencarian), fitur pengguna (akun, alert, tracker, email harian), dan pembeda (auto-tagging stack, statistik, status sumber, benchmark). Rinciannya ada di [Roadmap](#roadmap).
 

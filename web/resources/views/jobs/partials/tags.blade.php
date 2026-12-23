@@ -6,8 +6,8 @@
             <li>
                 <a href="{{ route('jobs.index', [...array_filter($filters ?? []), 'tag' => $tag->slug]) }}" @class([
                     'block rounded px-1.5 py-0.5',
-                    'bg-sky-600 text-white' => ($filters['tag'] ?? null) === $tag->slug,
-                    'bg-slate-100 text-slate-600 hover:bg-slate-200' => ($filters['tag'] ?? null) !== $tag->slug,
+                    'bg-brand text-white' => ($filters['tag'] ?? null) === $tag->slug,
+                    'bg-soft text-mute hover:bg-line' => ($filters['tag'] ?? null) !== $tag->slug,
                 ])>{{ $tag->name }}</a>
             </li>
         @endforeach

@@ -8,7 +8,7 @@ x-laravel: &laravel
   build: ./web
   image: jobhunt-web
   environment:
-    APP_NAME: Job Hunt
+    APP_NAME: Nol Tahun
     APP_ENV: production
     APP_DEBUG: "false"
     APP_KEY: ${APP_KEY:-}

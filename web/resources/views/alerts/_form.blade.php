@@ -16,8 +16,8 @@
 
     <div class="grid gap-4 sm:grid-cols-3">
         <div>
-            <label for="remote_type" class="block text-sm font-medium text-slate-700">Tipe kerja</label>
-            <select id="remote_type" name="remote_type" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+            <label for="remote_type" class="block text-sm font-medium text-ink">Tipe kerja</label>
+            <select id="remote_type" name="remote_type" class="mt-1 w-full rounded-md border border-edge bg-white px-3 py-2 text-sm">
                 <option value="">Semua</option>
                 @foreach (\App\Models\JobListing::REMOTE_TYPES as $value => $label)
                     <option value="{{ $value }}" @selected(old('remote_type', $alert->remote_type) === $value)>{{ $label }}</option>
@@ -28,8 +28,8 @@
             @enderror
         </div>
         <div>
-            <label for="level" class="block text-sm font-medium text-slate-700">Level</label>
-            <select id="level" name="level" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+            <label for="level" class="block text-sm font-medium text-ink">Level</label>
+            <select id="level" name="level" class="mt-1 w-full rounded-md border border-edge bg-white px-3 py-2 text-sm">
                 <option value="">Semua</option>
                 @foreach (\App\Models\JobListing::LEVELS as $value => $label)
                     <option value="{{ $value }}" @selected(old('level', $alert->level) === $value)>{{ $label }}</option>
@@ -40,8 +40,8 @@
             @enderror
         </div>
         <div>
-            <label for="tag_id" class="block text-sm font-medium text-slate-700">Teknologi</label>
-            <select id="tag_id" name="tag_id" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+            <label for="tag_id" class="block text-sm font-medium text-ink">Teknologi</label>
+            <select id="tag_id" name="tag_id" class="mt-1 w-full rounded-md border border-edge bg-white px-3 py-2 text-sm">
                 <option value="">Semua</option>
                 @foreach ($tags as $tag)
                     {{-- Loose on purpose: old() gives back a string, the model an integer. --}}
@@ -58,16 +58,16 @@
          old() would fall back to the saved value and tick it again. The hidden
          "0" makes sure the field is always sent; a ticked box overrides it. --}}
     <input type="hidden" name="is_active" value="0">
-    <label class="flex items-center gap-2 text-sm text-slate-700">
-        <input type="checkbox" name="is_active" value="1" class="rounded border-slate-300"
+    <label class="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" name="is_active" value="1" class="rounded border-edge"
                @checked(old('is_active', $alert->is_active))>
         Aktif (ikut dikirim di email harian)
     </label>
 
-    <p class="text-xs text-slate-500">Isi minimal satu. Isian yang dikosongkan berarti "semua".</p>
+    <p class="text-xs text-mute">Isi minimal satu. Isian yang dikosongkan berarti "semua".</p>
 
     <div class="flex items-center gap-4">
-        <button type="submit" class="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">{{ $submitLabel }}</button>
-        <a href="{{ route('alerts.index') }}" class="text-sm text-slate-500 hover:underline">Batal</a>
+        <button type="submit" class="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">{{ $submitLabel }}</button>
+        <a href="{{ route('alerts.index') }}" class="text-sm text-mute hover:underline">Batal</a>
     </div>
 </form>
