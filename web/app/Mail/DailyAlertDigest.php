@@ -28,7 +28,7 @@ class DailyAlertDigest extends Mailable
     {
         $total = $this->sections->sum(fn (array $section) => $section['listings']->count());
 
-        return new Envelope(subject: "{$total} lowongan baru untuk alert Anda");
+        return new Envelope(subject: "{$total} lowongan baru untuk alert kamu");
     }
 
     public function content(): Content

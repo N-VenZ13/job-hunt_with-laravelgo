@@ -1,13 +1,12 @@
 {{-- Detected by the fetcher from the title and description; may miss or misread a name.
-     On the job list $filters is set, so a click narrows the current search down. --}}
+     On the job list $search is set, so a click narrows the current search down. --}}
 @if ($job->tags->isNotEmpty())
-    <ul class="mt-2 flex flex-wrap gap-1.5 text-xs" aria-label="Teknologi">
+    <ul class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.9375rem]" aria-label="Teknologi">
         @foreach ($job->tags as $tag)
             <li>
-                <a href="{{ route('jobs.index', [...array_filter($filters ?? []), 'tag' => $tag->slug]) }}" @class([
-                    'block rounded px-1.5 py-0.5',
-                    'bg-sky-600 text-white' => ($filters['tag'] ?? null) === $tag->slug,
-                    'bg-slate-100 text-slate-600 hover:bg-slate-200' => ($filters['tag'] ?? null) !== $tag->slug,
+                <a href="{{ isset($search) ? $search->url(['tag' => $tag->slug]) : route('jobs.index', ['tag' => $tag->slug]) }}" @class([
+                    'font-medium text-brand hover:underline',
+                    'font-bold underline' => isset($search) && ($search->filters['tag'] ?? null) === $tag->slug,
                 ])>{{ $tag->name }}</a>
             </li>
         @endforeach

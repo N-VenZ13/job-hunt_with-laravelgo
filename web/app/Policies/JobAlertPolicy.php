@@ -11,7 +11,7 @@ class JobAlertPolicy
     public function create(User $user): Response
     {
         if ($user->jobAlerts()->count() >= JobAlert::MAX_PER_USER) {
-            return Response::deny('Anda sudah punya '.JobAlert::MAX_PER_USER.' alert. Hapus atau ubah salah satu dulu.');
+            return Response::deny('Kamu sudah punya '.JobAlert::MAX_PER_USER.' alert. Hapus atau ubah salah satu dulu.');
         }
 
         return Response::allow();

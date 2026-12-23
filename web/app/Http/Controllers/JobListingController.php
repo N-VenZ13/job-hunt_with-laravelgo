@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\JobListingIndexRequest;
 use App\Models\JobListing;
-use App\Models\Tag;
-use Illuminate\Database\Eloquent\Collection;
+use App\Models\User;
+use App\Queries\JobSearch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -14,34 +15,45 @@ class JobListingController extends Controller
 {
     public const PER_PAGE = 20;
 
+    // Listings shown in each group on the home page, and one step further.
+    private const PREVIEW = 5;
+
+    private const NEXT_STEP_PREVIEW = 3;
+
+    // Other listings below a job's description.
+    private const SIMILAR = 3;
+
     public function index(JobListingIndexRequest $request): View
     {
-        $filters = $request->validated();
-        $term = $filters['q'] ?? null;
-        $inDescription = filled($term) && ($filters['in_description'] ?? false);
+        $search = new JobSearch($request->validated());
 
-        $jobs = JobListing::query()
-            ->open()
-            ->search($term, $inDescription)
-            ->location($filters['location'] ?? null)
-            ->remoteType($filters['remote'] ?? null)
-            ->level($filters['level'] ?? null)
-            ->tagged($filters['tag'] ?? null)
-            ->with(['sources', 'tags']) // one extra query each for the whole page instead of one per row
-            // Only the visitor's own tracker row, also in one query for the page.
-            ->when($request->user(), fn ($query, $user) => $query->with([
-                'applications' => fn ($q) => $q->whereBelongsTo($user),
-            ]))
-            ->when($inDescription, fn ($query) => $query->titleMatchesFirst($term))
+        $jobs = $this->forDisplay($search->listings(), $request->user())
+            ->when($search->searchesDescriptions(), fn ($query) => $query->titleMatchesFirst($search->filters['q']))
             ->newestFirst()
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
+        $counts = $search->countsByYears();
+        $isHome = $search->isEmpty() && $jobs->onFirstPage();
+
+        // The home page speaks to someone without experience.
+        $years = $search->isEmpty() ? 0 : $search->years();
+        $next = $years !== null && $years + 1 < JobSearch::MAX_YEARS ? $years + 1 : null;
+
         return view('jobs.index', [
+            'search' => $search,
             'jobs' => $jobs,
-            'filters' => $filters,
-            'inDescription' => $inDescription,
-            'tags' => $this->tagOptions($filters['tag'] ?? null),
+            'tags' => $search->tagOptions(),
+            'counts' => $counts,
+            'years' => $years,
+            'heading' => $search->heading($search->isEmpty() ? $counts[0] : $jobs->total()),
+            'reachable' => $isHome && $counts[0] > 0
+                ? $this->forDisplay($search->askingFor(0), $request->user())->newestFirst()->limit(self::PREVIEW)->get()
+                : null,
+            'next' => $next,
+            'nextStep' => $next !== null && $counts[$next] > 0 && $jobs->onFirstPage()
+                ? $this->forDisplay($search->askingFor($next), $request->user())->newestFirst()->limit(self::NEXT_STEP_PREVIEW)->get()
+                : null,
         ]);
     }
 
@@ -54,6 +66,9 @@ class JobListingController extends Controller
         return view('jobs.show', [
             'job' => $job,
             'application' => $request->user()?->jobApplications()->whereBelongsTo($job)->first(),
+            'similar' => $job->min_experience_years === null
+                ? null
+                : $this->forDisplay($job->similar(), $request->user())->limit(self::SIMILAR)->get(),
         ]);
     }
 
@@ -70,17 +85,17 @@ class JobListingController extends Controller
     }
 
     /**
-     * Only tags that lead to at least one open listing, plus the one in use,
-     * so the form still shows it after its last listing closed.
+     * What a row of the list needs, in one extra query each for the whole
+     * page instead of one per row.
      *
-     * @return Collection<int, Tag>
+     * @param  Builder<JobListing>  $query
+     * @return Builder<JobListing>
      */
-    private function tagOptions(?string $current): Collection
+    private function forDisplay(Builder $query, ?User $user): Builder
     {
-        return Tag::query()
-            ->whereHas('jobListings', fn ($q) => $q->open())
-            ->when($current, fn ($q) => $q->orWhere('slug', $current))
-            ->orderBy('name')
-            ->get(['id', 'slug', 'name']);
+        return $query
+            ->with(['sources', 'tags'])
+            // Only the visitor's own tracker row.
+            ->when($user, fn ($q) => $q->with(['applications' => fn ($q) => $q->whereBelongsTo($user)]));
     }
 }

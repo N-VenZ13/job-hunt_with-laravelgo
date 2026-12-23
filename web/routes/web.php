@@ -30,3 +30,9 @@ Route::middleware('auth')->group(function () {
         ->names('admin.listings')
         ->except('show');
 });
+
+// Without this an unknown address never reaches the web middleware, so the 404
+// page would have no session and show "Masuk" to someone who is logged in.
+// Any method, not Route::fallback(): that one is GET only and would turn a
+// DELETE to an unknown address into a 405.
+Route::any('{address}', fn () => abort(404))->where('address', '.*')->fallback();

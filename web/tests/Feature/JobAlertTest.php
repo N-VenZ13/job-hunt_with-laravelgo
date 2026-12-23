@@ -170,7 +170,8 @@ class JobAlertTest extends TestCase
             ->assertSee(e(route('jobs.index', ['q' => 'Backend', 'tag' => 'laravel'])), false);
 
         $tagQueries = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'from "tags"'));
-        $this->assertCount(1, $tagQueries);
+        // One for the names of the three alerts, one for the choices in the form.
+        $this->assertCount(2, $tagQueries);
     }
 
     public function test_a_technology_used_by_an_alert_cannot_be_deleted(): void
@@ -191,10 +192,12 @@ class JobAlertTest extends TestCase
         JobAlert::factory()->count(JobAlert::MAX_PER_USER)->for($user)->create();
         JobAlert::factory()->count(3)->create(); // other users' alerts do not count
 
-        $this->actingAs($user)->get(route('alerts.index'))->assertDontSee('Tambah alert');
+        $this->actingAs($user)->get(route('alerts.index'))
+            ->assertSee('10 dari 10 alert terpakai')
+            ->assertDontSee('Alert baru');
         $this->actingAs($user)->get(route('alerts.create'))
             ->assertForbidden()
-            ->assertSee('Anda sudah punya 10 alert');
+            ->assertSee('Kamu sudah punya 10 alert');
         $this->actingAs($user)->post(route('alerts.store'), ['keyword' => 'Go'])->assertForbidden();
 
         $this->assertSame(JobAlert::MAX_PER_USER, $user->jobAlerts()->count());
@@ -211,6 +214,26 @@ class JobAlertTest extends TestCase
             ->assertSee('Laravel · Palembang · Junior')
             ->assertSee(e(route('jobs.index', ['q' => 'Laravel', 'location' => 'Palembang', 'level' => 'junior'])), false)
             ->assertDontSee('Rahasia Orang Lain');
+    }
+
+    public function test_an_alert_can_be_added_from_the_index(): void
+    {
+        $user = User::factory()->create();
+        JobAlert::factory()->for($user)->create(['keyword' => 'Laravel']);
+        $go = Tag::factory()->create(['name' => 'Go']);
+
+        // The form is empty: it must not pick up values from the alerts listed beside it.
+        $this->actingAs($user)->get(route('alerts.index'))
+            ->assertSee('1 dari 10 alert terpakai')
+            ->assertSeeInOrder(['Alert baru', 'action="'.route('alerts.store').'"', $go->name], false)
+            ->assertDontSee('value="Laravel"', false)
+            ->assertDontSee('value="PUT"', false);
+
+        // A failed validation comes back here, with the reason marked for the script that focuses it.
+        $this->actingAs($user)->from(route('alerts.index'))->followingRedirects()
+            ->post(route('alerts.store'), ['is_active' => '1'])
+            ->assertSee('dari 10 alert terpakai')
+            ->assertSeeInOrder(['role="alert"', 'Isi minimal satu'], false);
     }
 
     public function test_the_edit_form_shows_the_saved_values(): void

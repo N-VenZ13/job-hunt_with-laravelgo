@@ -1,22 +1,22 @@
-# Job Hunt
+# Nol Tahun
 
 [![Tests](https://github.com/N-VenZ13/job-hunt_with-laravelgo/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/N-VenZ13/job-hunt_with-laravelgo/actions/workflows/tests.yml)
 
 > Semua lowongan developer junior, satu tempat, tanpa buka 10 website.
 
-Job Hunt mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
+Nol Tahun mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis, merapikannya ke satu format, membuang duplikat, lalu menampilkannya dalam satu halaman yang bisa dicari dan difilter. Sumbernya API lowongan remote dan halaman karier perusahaan, termasuk perusahaan teknologi di Indonesia.
 
 > **Status:** Ketiga tahap selesai: MVP (pengumpulan, normalisasi, pencarian), fitur pengguna (akun, alert, tracker, email harian), dan pembeda (auto-tagging stack, statistik, status sumber, benchmark). Rinciannya ada di [Roadmap](#roadmap).
 
 ## Tampilan
 
-![Daftar lowongan dengan filter level junior dan lokasi Jakarta](docs/images/job-list.png)
+![Halaman utama: grafik lowongan per tahun pengalaman dan daftar yang menerima 0 tahun](docs/images/job-list.png)
 
 | Statistik | Status sumber |
 |---|---|
 | ![Halaman statistik: skill paling dicari menurut jumlah perusahaan](docs/images/stats.png) | ![Halaman status: kesehatan, keberhasilan, dan durasi setiap sumber](docs/images/source-status.png) |
 
-Data asli dari sumber-sumber di bawah, diambil 20 Desember 2026.
+Data asli dari sumber-sumber di bawah, diambil 23 Desember 2026.
 
 ## Arsitektur
 
@@ -87,7 +87,7 @@ flowchart LR
 ├── docs/images/              # Tangkapan layar untuk README
 ├── web/                      # Aplikasi Laravel: website, migration, seeder
 │   ├── app/Models/           # JobListing, Source, Tag, JobAlert, JobApplication
-│   ├── app/Queries/          # Query statistik dan status sumber (agregasi di PostgreSQL)
+│   ├── app/Queries/          # Pencarian lowongan, statistik, dan status sumber
 │   ├── app/Jobs/, app/Mail/  # Pengiriman email alert lewat queue
 │   └── database/migrations/  # Satu-satunya pemilik skema database
 └── fetcher/                  # Worker Go
@@ -168,11 +168,11 @@ Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNA
 
 Halaman yang tersedia:
 
-- `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci mencocokkan setiap kata di judul atau perusahaan, dengan urutan bebas; centang "Cari juga di deskripsi" memperluasnya, dan lowongan yang cocok di judul atau perusahaan tetap tampil lebih dulu. Ada juga filter lokasi, tipe kerja (remote/hybrid/on-site), level, dan teknologi. Tag teknologi di setiap lowongan bisa diklik untuk mempersempit hasil. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
-- `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
+- `/` — halaman utama. Pilihan utamanya adalah **pengalaman**: grafik kotak menunjukkan berapa lowongan yang meminta 0 sampai 8+ tahun, dan memilih angka menampilkan semua yang bisa dilamar (meminta tahun itu atau kurang), ditambah "Selangkah lagi" untuk yang meminta satu tahun lebih. Hitungan grafik mengikuti filter lain, misalnya hanya Jakarta. Pencarian kata kunci mencocokkan setiap kata di judul atau perusahaan, dengan urutan bebas; "Cari juga di deskripsi" memperluasnya, dan lowongan yang cocok di judul atau perusahaan tetap tampil lebih dulu. Filter lainnya: lokasi, tipe kerja (remote/hybrid/on-site), level, dan teknologi. Setiap filter aktif tampil sebagai tombol yang bisa dihapus satu per satu, dan semuanya tersimpan di URL, jadi hasil pencarian bisa dibagikan.
+- `/jobs/{id}` — detail lowongan dengan pengalaman yang diminta sebagai angka besar, deskripsi, dan tombol menuju halaman asli di sumbernya, yang di HP selalu menempel di bawah layar. Di bawahnya ada paling banyak tiga lowongan lain yang meminta pengalaman sama, diurutkan dari yang teknologinya paling mirip. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
 
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
-- `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level, teknologi; minimal satu, maksimal 10 per pengguna). Bisa dibuat dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
+- `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level, teknologi; minimal satu, maksimal 10 per pengguna). Dibuat dari formulir di halaman itu, atau dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
 - `/applications` — **Lamaran saya**: tracker lowongan yang disimpan, dengan status (disimpan, dilamar, interview, tawaran, ditolak) dan catatan pribadi. Lowongan disimpan dari halaman daftar atau halaman detail.
 - `/admin/listings` — **Kelola lowongan**: admin menambah, mengubah, dan menghapus lowongan lokal yang tidak ada di sumber terbuka. Tautan ke pengumuman asli dan tanggal terakhir tampil (maksimal 90 hari) wajib diisi. Pengguna lain mendapat 404. Hak admin hanya bisa diberikan dari server: `php artisan users:admin email@contoh.com` (cabut dengan `--revoke`).
 - `/stats` — **Statistik**: skill paling dicari (bisa dipersempit per kategori), lowongan terbuka per kota, dan lowongan baru per minggu selama 12 minggu terakhir (Senin–Minggu WIB). Semua angka mentah ikut ditampilkan, tanpa library grafik.
@@ -332,6 +332,7 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Rentang gaji dari Lever (`salaryRange`) belum dibaca: dokumentasinya tidak menyebut format interval-nya dan belum ada contoh data untuk memastikannya.
 - Pengalaman minimal dibaca dari penyebutan pertama di deskripsi; kalau syarat utamanya ditulis dengan cara lain, angka yang terbaca bisa kurang tepat (misalnya "Proven years of experience, with at least 2 years managing" terbaca 2 tahun).
 - Auto-tagging berbasis pola teks: teknologi yang disebut sebagai "nilai plus" ikut terhitung, dan "Go" di kalimat biasa ("experience with Go and Python") bisa terlewat. Bahasa satu huruf (C, R) sengaja tidak dideteksi. Lowongan yang ditemukan di beberapa sumber memakai tag dari sumber yang terakhir menyimpannya.
+- Pengalaman dibaca otomatis dari deskripsi, dan sekitar satu dari lima lowongan tidak menyebutnya. Lowongan itu tidak masuk grafik, tetapi bisa dibuka lewat tautannya sendiri. Pilihan pengalaman belum bisa disimpan sebagai alert.
 - Hanya satu teknologi yang bisa dipilih sekaligus, baik di daftar maupun di alert. "Laravel atau PHP" butuh dua alert, dan lowongan yang cocok dengan keduanya muncul di dua bagian email.
 - Pencarian mencocokkan awal kata ("lara" menemukan "Laravel"), bukan bagian tengahnya ("script" tidak menemukan "JavaScript"), dan salah ketik tidak dikoreksi. Kata yang sangat pendek harus sama persis, jadi "go" tidak menemukan "Golang". "C++" dan "C#" sama-sama terbaca sebagai "c". Untuk teknologi, filter tag lebih tepat. Pencarian di deskripsi tidak bisa disimpan sebagai alert.
 
@@ -350,4 +351,4 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
   - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
   - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
-- [x] **Setelah Tahap 3:** filter teknologi di daftar dan alert, full-text search
+- [x] **Setelah Tahap 3:** filter teknologi di daftar dan alert, full-text search, pencarian menurut pengalaman, desain ulang

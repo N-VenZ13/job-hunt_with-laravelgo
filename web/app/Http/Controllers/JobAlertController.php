@@ -32,6 +32,7 @@ class JobAlertController extends Controller implements HasMiddleware
         return view('alerts.index', [
             'alerts' => $request->user()->jobAlerts()->with('tag')->orderBy('id')->get(),
             'canCreate' => $request->user()->can('create', JobAlert::class),
+            'tags' => $this->tagOptions(), // for the "new alert" form beside the list
         ]);
     }
 

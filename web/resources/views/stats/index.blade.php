@@ -2,90 +2,106 @@
 
 @section('title', 'Statistik')
 
+@php
+    $format = fn (int $number) => number_format($number, 0, ',', '.');
+    $rows = 'grid grid-cols-[minmax(5rem,auto)_minmax(3rem,1fr)_auto] gap-x-3.5';
+    $heading = 'text-xl font-bold tracking-tight';
+@endphp
+
+@section('hero')
+    <x-page-title :subtitle="$leader ? 'Diminta '.$format($leader->companies).' dari '.$format($summary['companies']).' perusahaan yang lowongannya kami kumpulkan' : null">
+        @if ($leader)
+            {{ $category ? \App\Models\Tag::CATEGORIES[$category].': ' : '' }}{{ $leader->name }} paling banyak dicari
+        @else
+            Statistik lowongan
+        @endif
+        <x-slot:aside>
+            <ul class="flex flex-wrap gap-x-12 gap-y-4 font-semibold">
+                <li><span class="block text-[2.75rem] font-extrabold leading-none tracking-[-0.035em]">{{ $format($summary['openListings']) }}</span> lowongan terbuka</li>
+                <li><span class="block text-[2.75rem] font-extrabold leading-none tracking-[-0.035em]">{{ $format($summary['companies']) }}</span> perusahaan</li>
+            </ul>
+        </x-slot:aside>
+    </x-page-title>
+@endsection
+
 @section('content')
-    <h1 class="text-xl font-bold text-slate-900">Statistik lowongan</h1>
-    <p class="mt-1 text-sm text-slate-600">
-        Dihitung dari <strong>{{ number_format($summary['openListings'], 0, ',', '.') }} lowongan terbuka</strong>
-        dari <strong>{{ number_format($summary['companies'], 0, ',', '.') }} perusahaan</strong>.
+    <p class="mb-10 max-w-[80ch] text-mute">
+        Datanya masih sedikit dan hanya dari sumber yang terbuka, jadi angka di sini menggambarkan lowongan yang kami kumpulkan, bukan seluruh pasar kerja.
         @if ($summary['lastFetchedAt'])
-            Data terakhir diambil
+            Terakhir diambil
             <time datetime="{{ $summary['lastFetchedAt']->toIso8601String() }}"
                   title="{{ $summary['lastFetchedAt']->timezone(config('app.display_timezone'))->translatedFormat('j F Y H:i T') }}">{{ $summary['lastFetchedAt']->diffForHumans() }}</time>.
         @endif
     </p>
-    <p class="mt-2 text-xs text-slate-500">
-        Datanya masih sedikit dan hanya dari sumber yang terbuka, jadi angka di sini menggambarkan lowongan yang kami kumpulkan, bukan seluruh pasar kerja.
-    </p>
 
-    <section class="mt-8 rounded-lg border border-slate-200 bg-white p-5" aria-labelledby="skills">
-        <h2 id="skills" class="font-semibold text-slate-900">Skill paling dicari</h2>
-        <p class="mt-1 text-xs text-slate-500">
-            Diurutkan menurut jumlah perusahaan yang memintanya, supaya satu perusahaan yang membuka banyak posisi dengan stack sama tidak mendominasi.
-            Teknologi dideteksi otomatis dari judul dan deskripsi.
-        </p>
+    <div class="grid gap-x-20 gap-y-14 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
+        <section aria-labelledby="skills">
+            <h2 id="skills" class="{{ $heading }}">Skill menurut jumlah perusahaan</h2>
+            <p class="mt-1.5 max-w-[68ch] text-[0.9375rem] text-mute">
+                Bukan menurut jumlah lowongan, supaya satu perusahaan yang membuka banyak posisi dengan stack sama tidak mendominasi.
+                Teknologi dideteksi otomatis dari judul dan deskripsi.
+            </p>
 
-        <nav class="mt-4 flex flex-wrap gap-2 text-xs" aria-label="Kategori">
-            <a href="{{ route('stats') }}" @class([
-                'rounded-full px-3 py-1',
-                'bg-slate-800 text-white' => $category === null,
-                'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50' => $category !== null,
-            ])>Semua</a>
-            @foreach (\App\Models\Tag::CATEGORIES as $value => $label)
-                <a href="{{ route('stats', ['category' => $value]) }}" @class([
-                    'rounded-full px-3 py-1',
-                    'bg-slate-800 text-white' => $category === $value,
-                    'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50' => $category !== $value,
-                ])>{{ $label }}</a>
-            @endforeach
-        </nav>
-
-        @if ($tags->isEmpty())
-            <p class="mt-4 text-sm text-slate-500">Belum ada data. Tag diisi oleh fetcher setiap kali lowongan diambil.</p>
-        @else
-            <ul class="mt-4 grid grid-cols-[minmax(5rem,auto)_minmax(3rem,1fr)_auto] gap-x-3 gap-y-2">
-                @foreach ($tags as $tag)
-                    @include('stats.partials.bar', [
-                        'label' => $tag->name,
-                        'value' => $tag->companies,
-                        'max' => $tags->max('companies'),
-                        'detail' => $tag->listings.' lowongan · '.$tag->companies.' perusahaan',
-                        'href' => route('jobs.index', ['tag' => $tag->slug]),
-                    ])
+            <nav class="my-5 flex flex-wrap gap-2.5" aria-label="Kategori">
+                <x-chip :href="route('stats')" :current="$category === null">Semua</x-chip>
+                @foreach (\App\Models\Tag::CATEGORIES as $value => $label)
+                    <x-chip :href="route('stats', ['category' => $value])" :current="$category === $value">{{ $label }}</x-chip>
                 @endforeach
-            </ul>
-        @endif
-    </section>
+            </nav>
 
-    <section class="mt-6 rounded-lg border border-slate-200 bg-white p-5" aria-labelledby="cities">
-        <h2 id="cities" class="font-semibold text-slate-900">Lowongan terbuka per kota</h2>
-        @if ($cities->isEmpty())
-            <p class="mt-4 text-sm text-slate-500">Belum ada lowongan terbuka.</p>
-        @else
-            <ul class="mt-4 grid grid-cols-[minmax(5rem,auto)_minmax(3rem,1fr)_auto] gap-x-3 gap-y-2">
-                @foreach ($cities as $row)
-                    @include('stats.partials.bar', [
-                        'label' => $row->city ?? 'Remote / tanpa kota',
-                        'value' => $row->listings,
-                        'max' => $cities->max('listings'),
-                    ])
-                @endforeach
-            </ul>
-        @endif
-    </section>
+            @if ($tags->isEmpty())
+                <p class="text-mute">Belum ada data. Tag diisi oleh fetcher setiap kali lowongan diambil.</p>
+            @else
+                <ul class="{{ $rows }}">
+                    @foreach ($tags as $tag)
+                        @include('stats.partials.bar', [
+                            'label' => $tag->name,
+                            'value' => $tag->companies,
+                            'max' => $tags->max('companies'),
+                            'unit' => 'perusahaan',
+                            'extra' => $tag->listings.' lowongan',
+                            'href' => route('jobs.index', ['tag' => $tag->slug]),
+                            'first' => $tag->companies === $tags->max('companies'),
+                        ])
+                    @endforeach
+                </ul>
+            @endif
+        </section>
 
-    <section class="mt-6 rounded-lg border border-slate-200 bg-white p-5" aria-labelledby="weeks">
-        <h2 id="weeks" class="font-semibold text-slate-900">Lowongan baru per minggu</h2>
-        <p class="mt-1 text-xs text-slate-500">
-            Lowongan yang pertama kali kami lihat setiap minggu (Senin–Minggu, WIB), termasuk yang sekarang sudah ditutup.
-        </p>
-        <ul class="mt-4 grid grid-cols-[minmax(5rem,auto)_minmax(3rem,1fr)_auto] gap-x-3 gap-y-2">
-            @foreach ($weeks as $row)
-                @include('stats.partials.bar', [
-                    'label' => 'Minggu '.$row['week']->translatedFormat('j M Y'),
-                    'value' => $row['listings'],
-                    'max' => $weeks->max('listings'),
-                ])
-            @endforeach
-        </ul>
-    </section>
+        <div class="space-y-14">
+            <section aria-labelledby="cities">
+                <h2 id="cities" class="{{ $heading }} mb-3">Lowongan per kota</h2>
+                @if ($cities->isEmpty())
+                    <p class="text-mute">Belum ada lowongan terbuka.</p>
+                @else
+                    <ul class="{{ $rows }}">
+                        @foreach ($cities as $row)
+                            @include('stats.partials.bar', [
+                                'label' => $row->city ?? 'Remote / tanpa kota',
+                                'value' => $row->listings,
+                                'max' => $cities->max('listings'),
+                                'first' => $row->listings === $cities->max('listings'),
+                            ])
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+
+            <section aria-labelledby="weeks">
+                <h2 id="weeks" class="{{ $heading }}">Lowongan baru per minggu</h2>
+                <p class="mb-3 mt-1.5 text-[0.9375rem] text-mute">
+                    Yang pertama kali kami lihat setiap minggu (Senin–Minggu, WIB), termasuk yang sekarang sudah ditutup.
+                </p>
+                <ul class="{{ $rows }}">
+                    @foreach ($weeks as $row)
+                        @include('stats.partials.bar', [
+                            'label' => $row['week']->translatedFormat('j M Y'),
+                            'value' => $row['listings'],
+                            'max' => $weeks->max('listings'),
+                        ])
+                    @endforeach
+                </ul>
+            </section>
+        </div>
+    </div>
 @endsection

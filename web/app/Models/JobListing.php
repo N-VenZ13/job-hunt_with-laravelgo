@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Queries\JobSearch;
 use Carbon\CarbonImmutable;
 use Database\Factories\JobListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -12,7 +13,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 
 /**
  * Rows are written by the Go fetcher; the website only reads them.
@@ -91,6 +91,26 @@ class JobListing extends Model
     }
 
     /**
+     * Other open listings that ask for the same experience, the ones sharing
+     * the most technologies first.
+     *
+     * Only for a listing that names its experience: without a number there is
+     * nothing honest to compare.
+     *
+     * @return Builder<self>
+     */
+    public function similar(): Builder
+    {
+        return self::query()
+            ->open()
+            ->whereKeyNot($this->getKey())
+            ->where('min_experience_years', $this->min_experience_years)
+            ->withCount(['tags as shared_tags_count' => fn (Builder $q) => $q->whereKey($this->tags->modelKeys())])
+            ->orderByDesc('shared_tags_count')
+            ->newestFirst();
+    }
+
+    /**
      * Company careers pages (sources of type "ats": Greenhouse, Workable)
      * publish the employer's own text without reuse terms, so only an excerpt
      * is shown and the reader is sent to the original. Sources that allow
@@ -105,11 +125,21 @@ class JobListing extends Model
         return $this->sources->isNotEmpty() && $this->sources->doesntContain('type', 'ats');
     }
 
+    /**
+     * The start of the description, cut between two words. Str::limit() can
+     * do that too, but it joins the paragraphs into one.
+     */
     protected function descriptionExcerpt(): Attribute
     {
-        return Attribute::get(fn (): ?string => $this->description === null
-            ? null
-            : Str::limit($this->description, self::DESCRIPTION_EXCERPT_LENGTH, '…', preserveWords: true));
+        return Attribute::get(function (): ?string {
+            if ($this->description === null || mb_strlen($this->description) <= self::DESCRIPTION_EXCERPT_LENGTH) {
+                return $this->description;
+            }
+
+            $start = mb_substr($this->description, 0, self::DESCRIPTION_EXCERPT_LENGTH);
+
+            return preg_replace('/\s+\S*$/u', '', $start).'…';
+        });
     }
 
     /**
@@ -178,6 +208,22 @@ class JobListing extends Model
     protected function level(Builder $query, ?string $level): void
     {
         $query->when($level, fn (Builder $q) => $q->where('level', $level));
+    }
+
+    /**
+     * Listings someone with this many years can apply to: the ones that ask
+     * for that many or fewer. From JobSearch::MAX_YEARS up nothing is out of
+     * reach, so every listing that names a number matches.
+     */
+    #[Scope]
+    protected function experience(Builder $query, int|string|null $years): void
+    {
+        match (true) {
+            blank($years) => null,
+            $years === JobSearch::UNKNOWN_YEARS => $query->whereNull('min_experience_years'),
+            (int) $years >= JobSearch::MAX_YEARS => $query->whereNotNull('min_experience_years'),
+            default => $query->where('min_experience_years', '<=', (int) $years),
+        };
     }
 
     #[Scope]

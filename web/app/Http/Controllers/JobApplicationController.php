@@ -65,7 +65,7 @@ class JobApplicationController extends Controller implements HasMiddleware
 
         return back()->with('status', $application->wasRecentlyCreated
             ? 'Lowongan disimpan ke tracker.'
-            : 'Lowongan ini sudah ada di tracker Anda.');
+            : 'Lowongan ini sudah ada di tracker kamu.');
     }
 
     public function update(UpdateJobApplicationRequest $request, JobApplication $application): RedirectResponse

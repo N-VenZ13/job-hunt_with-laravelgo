@@ -52,7 +52,7 @@ class JobApplicationTest extends TestCase
 
         $this->actingAs($application->user)
             ->post(route('applications.store'), ['job_listing_id' => $application->job_listing_id])
-            ->assertSessionHas('status', 'Lowongan ini sudah ada di tracker Anda.');
+            ->assertSessionHas('status', 'Lowongan ini sudah ada di tracker kamu.');
 
         $this->assertDatabaseCount('applications', 1);
         $this->assertSame(ApplicationStatus::Interview, $application->fresh()->status);
@@ -253,7 +253,7 @@ class JobApplicationTest extends TestCase
             ->create(['notes' => 'Bawa portofolio']);
 
         $this->actingAs($user)->get(route('jobs.show', $job))
-            ->assertSee('Di tracker Anda')
+            ->assertSee('Di tracker kamu')
             ->assertSee('value="interview" selected', false)
             ->assertSee('Bawa portofolio')
             ->assertDontSee('Simpan ke tracker');

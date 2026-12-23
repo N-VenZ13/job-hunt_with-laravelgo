@@ -1,15 +1,15 @@
 {{-- "unknown" is left out on purpose: no badge is better than a guess. --}}
-<div class="flex flex-wrap items-center gap-2 text-xs">
-    @isset(\App\Models\JobListing::REMOTE_TYPES[$job->remote_type])
-        <span class="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700">{{ \App\Models\JobListing::REMOTE_TYPES[$job->remote_type] }}</span>
-    @endisset
-    @isset(\App\Models\JobListing::LEVELS[$job->level])
-        <span class="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">{{ \App\Models\JobListing::LEVELS[$job->level] }}</span>
-    @endisset
-    @if ($job->experience_label)
-        <span class="rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700">{{ $job->experience_label }}</span>
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9375rem] font-semibold">
+    @if ($job->experience_label && ! ($hideExperience ?? false))
+        <span @class(['rounded-md bg-sun px-2' => $job->min_experience_years === 0])>{{ $job->experience_label }}</span>
     @endif
+    @isset(\App\Models\JobListing::LEVELS[$job->level])
+        <span>{{ \App\Models\JobListing::LEVELS[$job->level] }}</span>
+    @endisset
+    @isset(\App\Models\JobListing::REMOTE_TYPES[$job->remote_type])
+        <span>{{ \App\Models\JobListing::REMOTE_TYPES[$job->remote_type] }}</span>
+    @endisset
     @if ($job->salary_label)
-        <span class="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">{{ $job->salary_label }}</span>
+        <span>{{ $job->salary_label }}</span>
     @endif
 </div>

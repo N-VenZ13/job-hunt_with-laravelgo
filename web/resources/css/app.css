@@ -1,11 +1,35 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+/* Colours are named after their job, not their shade: bg-brand, text-mute.
+   Changing the look means changing these lines, not every view. */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-brand: #1b36d6;
+    --color-brand-dark: #1429a8;
+    --color-brand-tint: #d5dbff; /* small text on brand */
+    --color-sun: #ffd23f; /* what fits the visitor: zero years, the current choice */
+    --color-ink: #11131f;
+    --color-mute: #555a6e;
+    --color-line: #d9dce8;
+    --color-edge: #8288a0; /* borders of form fields */
+    --color-soft: #eceffc;
+}
+
+@layer base {
+    :focus-visible {
+        outline: 3px solid var(--color-ink);
+        outline-offset: 2px;
+    }
+
+    .bg-brand :focus-visible {
+        outline-color: var(--color-sun);
+    }
 }

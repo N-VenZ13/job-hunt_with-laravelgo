@@ -58,7 +58,7 @@ class SourceStatusPageTest extends TestCase
             ->assertSeeInOrder(['Acme Careers', 'Sehat'])
             ->assertSee('2/2')               // successes / attempts in the window
             ->assertSeeInOrder(['1,6 dtk', '1,0 dtk']) // last, then average duration
-            ->assertSee('1 dari 1');
+            ->assertSee('1 dari 1 sumber sehat');
 
         $this->assertSame(2, (new SourceHealth)->all()->sole()->openListings);
     }
@@ -89,7 +89,7 @@ class SourceStatusPageTest extends TestCase
         $this->get(route('status'))
             ->assertSeeInOrder(['Quiet Board', 'Tertinggal', 'Dibatasi sumber'])
             ->assertDontSee('Gagal terakhir')
-            ->assertSee('0 dari 1');
+            ->assertSee('0 dari 1 sumber sehat');
     }
 
     public function test_new_inactive_and_unknown_cases(): void
@@ -105,7 +105,7 @@ class SourceStatusPageTest extends TestCase
             ->assertSee('Nonaktif')
             ->assertSee('Kesalahan lain')
             ->assertSeeInOrder(['Brand New', 'Future Kind', 'Switched Off']) // inactive last
-            ->assertSee('0 dari 2');
+            ->assertSee('0 dari 2 sumber sehat');
     }
 
     public function test_attempts_older_than_the_window_do_not_count(): void

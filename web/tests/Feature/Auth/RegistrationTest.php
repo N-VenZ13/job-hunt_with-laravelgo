@@ -66,4 +66,12 @@ class RegistrationTest extends TestCase
             ->get(route('register'))
             ->assertRedirect('/');
     }
+
+    public function test_a_password_never_ends_up_in_the_page_again(): void
+    {
+        $this->withSession(['_old_input' => ['email' => 'sari@example.com', 'password' => 'rahasia-sekali']])
+            ->get(route('register'))
+            ->assertSee('sari@example.com')
+            ->assertDontSee('rahasia-sekali');
+    }
 }
