@@ -253,7 +253,7 @@ class JobApplicationTest extends TestCase
             ->create(['notes' => 'Bawa portofolio']);
 
         $this->actingAs($user)->get(route('jobs.show', $job))
-            ->assertSee('Di tracker Anda')
+            ->assertSee('Di tracker kamu')
             ->assertSee('value="interview" selected', false)
             ->assertSee('Bawa portofolio')
             ->assertDontSee('Simpan ke tracker');

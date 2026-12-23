@@ -19,7 +19,7 @@
         @auth
             <div class="ml-auto sm:mt-1">
                 @if ($tracked = $job->applications->first())
-                    <a href="{{ route('applications.index') }}" title="Di tracker Anda">
+                    <a href="{{ route('applications.index') }}" title="Di tracker kamu">
                         @include('applications.partials.status-badge', ['status' => $tracked->status])
                     </a>
                 @else

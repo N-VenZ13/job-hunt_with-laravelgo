@@ -20,6 +20,9 @@ class JobListingController extends Controller
 
     private const NEXT_STEP_PREVIEW = 3;
 
+    // Other listings below a job's description.
+    private const SIMILAR = 3;
+
     public function index(JobListingIndexRequest $request): View
     {
         $search = new JobSearch($request->validated());
@@ -63,6 +66,9 @@ class JobListingController extends Controller
         return view('jobs.show', [
             'job' => $job,
             'application' => $request->user()?->jobApplications()->whereBelongsTo($job)->first(),
+            'similar' => $job->min_experience_years === null
+                ? null
+                : $this->forDisplay($job->similar(), $request->user())->limit(self::SIMILAR)->get(),
         ]);
     }
 
