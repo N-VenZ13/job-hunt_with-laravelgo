@@ -87,7 +87,7 @@ flowchart LR
 ├── docs/images/              # Tangkapan layar untuk README
 ├── web/                      # Aplikasi Laravel: website, migration, seeder
 │   ├── app/Models/           # JobListing, Source, Tag, JobAlert, JobApplication
-│   ├── app/Queries/          # Query statistik dan status sumber (agregasi di PostgreSQL)
+│   ├── app/Queries/          # Pencarian lowongan, statistik, dan status sumber
 │   ├── app/Jobs/, app/Mail/  # Pengiriman email alert lewat queue
 │   └── database/migrations/  # Satu-satunya pemilik skema database
 └── fetcher/                  # Worker Go
@@ -168,7 +168,7 @@ Buat dulu database dan user PostgreSQL sesuai nilai `DB_DATABASE` dan `DB_USERNA
 
 Halaman yang tersedia:
 
-- `/` — daftar lowongan yang masih terbuka, terbaru di atas. Pencarian kata kunci mencocokkan setiap kata di judul atau perusahaan, dengan urutan bebas; centang "Cari juga di deskripsi" memperluasnya, dan lowongan yang cocok di judul atau perusahaan tetap tampil lebih dulu. Ada juga filter lokasi, tipe kerja (remote/hybrid/on-site), level, dan teknologi. Tag teknologi di setiap lowongan bisa diklik untuk mempersempit hasil. Filter tersimpan di URL, jadi hasil pencarian bisa dibagikan.
+- `/` — halaman utama. Pilihan utamanya adalah **pengalaman**: grafik kotak menunjukkan berapa lowongan yang meminta 0 sampai 8+ tahun, dan memilih angka menampilkan semua yang bisa dilamar (meminta tahun itu atau kurang), ditambah "Selangkah lagi" untuk yang meminta satu tahun lebih. Hitungan grafik mengikuti filter lain, misalnya hanya Jakarta. Pencarian kata kunci mencocokkan setiap kata di judul atau perusahaan, dengan urutan bebas; "Cari juga di deskripsi" memperluasnya, dan lowongan yang cocok di judul atau perusahaan tetap tampil lebih dulu. Filter lainnya: lokasi, tipe kerja (remote/hybrid/on-site), level, dan teknologi. Setiap filter aktif tampil sebagai tombol yang bisa dihapus satu per satu, dan semuanya tersimpan di URL, jadi hasil pencarian bisa dibagikan.
 - `/jobs/{id}` — detail lowongan dengan deskripsi dan tombol menuju halaman asli di sumbernya. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
 
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
@@ -332,6 +332,7 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
 - Rentang gaji dari Lever (`salaryRange`) belum dibaca: dokumentasinya tidak menyebut format interval-nya dan belum ada contoh data untuk memastikannya.
 - Pengalaman minimal dibaca dari penyebutan pertama di deskripsi; kalau syarat utamanya ditulis dengan cara lain, angka yang terbaca bisa kurang tepat (misalnya "Proven years of experience, with at least 2 years managing" terbaca 2 tahun).
 - Auto-tagging berbasis pola teks: teknologi yang disebut sebagai "nilai plus" ikut terhitung, dan "Go" di kalimat biasa ("experience with Go and Python") bisa terlewat. Bahasa satu huruf (C, R) sengaja tidak dideteksi. Lowongan yang ditemukan di beberapa sumber memakai tag dari sumber yang terakhir menyimpannya.
+- Pengalaman dibaca otomatis dari deskripsi, dan sekitar satu dari lima lowongan tidak menyebutnya. Lowongan itu tidak masuk grafik, tetapi bisa dibuka lewat tautannya sendiri. Pilihan pengalaman belum bisa disimpan sebagai alert.
 - Hanya satu teknologi yang bisa dipilih sekaligus, baik di daftar maupun di alert. "Laravel atau PHP" butuh dua alert, dan lowongan yang cocok dengan keduanya muncul di dua bagian email.
 - Pencarian mencocokkan awal kata ("lara" menemukan "Laravel"), bukan bagian tengahnya ("script" tidak menemukan "JavaScript"), dan salah ketik tidak dikoreksi. Kata yang sangat pendek harus sama persis, jadi "go" tidak menemukan "Golang". "C++" dan "C#" sama-sama terbaca sebagai "c". Untuk teknologi, filter tag lebih tepat. Pencarian di deskripsi tidak bisa disimpan sebagai alert.
 

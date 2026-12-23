@@ -41,9 +41,12 @@
                 @endauth
             </nav>
         </div>
+        @hasSection('hero')
+            <div class="mx-auto max-w-[82.5rem] px-5 pb-8 pt-4 md:px-10 md:pb-10 lg:pt-7">@yield('hero')</div>
+        @endif
     </header>
 
-    <main class="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
+    <main class="mx-auto w-full flex-1 px-5 py-8 @yield('width', 'max-w-4xl')">
         @yield('content')
     </main>
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Queries\JobSearch;
 use Carbon\CarbonImmutable;
 use Database\Factories\JobListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -178,6 +179,22 @@ class JobListing extends Model
     protected function level(Builder $query, ?string $level): void
     {
         $query->when($level, fn (Builder $q) => $q->where('level', $level));
+    }
+
+    /**
+     * Listings someone with this many years can apply to: the ones that ask
+     * for that many or fewer. From JobSearch::MAX_YEARS up nothing is out of
+     * reach, so every listing that names a number matches.
+     */
+    #[Scope]
+    protected function experience(Builder $query, int|string|null $years): void
+    {
+        match (true) {
+            blank($years) => null,
+            $years === JobSearch::UNKNOWN_YEARS => $query->whereNull('min_experience_years'),
+            (int) $years >= JobSearch::MAX_YEARS => $query->whereNotNull('min_experience_years'),
+            default => $query->where('min_experience_years', '<=', (int) $years),
+        };
     }
 
     #[Scope]

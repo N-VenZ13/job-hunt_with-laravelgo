@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\JobListing;
+use App\Queries\JobSearch;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,7 @@ class JobListingIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'experience' => ['nullable', Rule::in([...range(0, JobSearch::MAX_YEARS), JobSearch::UNKNOWN_YEARS])],
             'q' => ['nullable', 'string', 'max:100'],
             'in_description' => ['nullable', 'boolean'],
             'location' => ['nullable', 'string', 'max:100'],
