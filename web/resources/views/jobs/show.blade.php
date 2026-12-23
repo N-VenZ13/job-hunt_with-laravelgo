@@ -2,8 +2,6 @@
 
 @section('title', $job->title)
 
-@section('width', 'max-w-[82.5rem] md:px-10')
-
 @php
     $years = $job->min_experience_years;
     $facts = array_filter([
@@ -59,7 +57,7 @@
 
 @section('content')
     @if (session('status'))
-        <p class="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">{{ session('status') }}</p>
+        <x-notice>{{ session('status') }}</x-notice>
     @endif
 
     <div class="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-20">

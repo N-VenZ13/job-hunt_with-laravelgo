@@ -1,12 +1,13 @@
-{{-- Shared by create and edit. Expects $alert, $tags, $action, $submitLabel and optionally $method. --}}
-<form method="POST" action="{{ $action }}" class="mt-6 space-y-4">
+{{-- Shared by index, create and edit. Expects $alert, $tags, $action, $submitLabel
+     and optionally $method and $cancelUrl. --}}
+<form method="POST" action="{{ $action }}" class="space-y-5">
     @csrf
     @isset($method)
         @method($method)
     @endisset
 
     @error('filters')
-        <p class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</p>
+        <x-notice tone="error" role="alert" tabindex="-1" class="outline-none">{{ $message }}</x-notice>
     @enderror
 
     <x-form.input name="keyword" label="Kata kunci" :value="$alert->keyword" maxlength="100"
@@ -14,60 +15,27 @@
     <x-form.input name="location" label="Lokasi" :value="$alert->location" maxlength="100"
                   placeholder="Kota atau negara, misalnya Palembang" />
 
-    <div class="grid gap-4 sm:grid-cols-3">
-        <div>
-            <label for="remote_type" class="block text-sm font-medium text-ink">Tipe kerja</label>
-            <select id="remote_type" name="remote_type" class="mt-1 w-full rounded-md border border-edge bg-white px-3 py-2 text-sm">
-                <option value="">Semua</option>
-                @foreach (\App\Models\JobListing::REMOTE_TYPES as $value => $label)
-                    <option value="{{ $value }}" @selected(old('remote_type', $alert->remote_type) === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
-            @error('remote_type')
-                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-            @enderror
-        </div>
-        <div>
-            <label for="level" class="block text-sm font-medium text-ink">Level</label>
-            <select id="level" name="level" class="mt-1 w-full rounded-md border border-edge bg-white px-3 py-2 text-sm">
-                <option value="">Semua</option>
-                @foreach (\App\Models\JobListing::LEVELS as $value => $label)
-                    <option value="{{ $value }}" @selected(old('level', $alert->level) === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
-            @error('level')
-                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-            @enderror
-        </div>
-        <div>
-            <label for="tag_id" class="block text-sm font-medium text-ink">Teknologi</label>
-            <select id="tag_id" name="tag_id" class="mt-1 w-full rounded-md border border-edge bg-white px-3 py-2 text-sm">
-                <option value="">Semua</option>
-                @foreach ($tags as $tag)
-                    {{-- Loose on purpose: old() gives back a string, the model an integer. --}}
-                    <option value="{{ $tag->id }}" @selected(old('tag_id', $alert->tag_id) == $tag->id)>{{ $tag->name }}</option>
-                @endforeach
-            </select>
-            @error('tag_id')
-                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-            @enderror
-        </div>
+    <div class="grid gap-5 sm:grid-cols-3">
+        <x-form.select name="level" label="Level" :value="$alert->level" :options="\App\Models\JobListing::LEVELS" />
+        <x-form.select name="remote_type" label="Tipe kerja" :value="$alert->remote_type" :options="\App\Models\JobListing::REMOTE_TYPES" />
+        <x-form.select name="tag_id" label="Teknologi" :value="$alert->tag_id" :options="$tags->pluck('name', 'id')" />
     </div>
+    <p class="text-mute">Isi minimal satu. Yang dikosongkan berarti semua.</p>
 
     {{-- An unticked checkbox is not sent at all, so after a failed validation
          old() would fall back to the saved value and tick it again. The hidden
          "0" makes sure the field is always sent; a ticked box overrides it. --}}
     <input type="hidden" name="is_active" value="0">
-    <label class="flex items-center gap-2 text-sm text-ink">
-        <input type="checkbox" name="is_active" value="1" class="rounded border-edge"
+    <label class="flex min-h-11 items-center gap-2.5">
+        <input type="checkbox" name="is_active" value="1" class="size-4.5 flex-none accent-brand"
                @checked(old('is_active', $alert->is_active))>
-        Aktif (ikut dikirim di email harian)
+        Kirim lewat email setiap pagi
     </label>
 
-    <p class="text-xs text-mute">Isi minimal satu. Isian yang dikosongkan berarti "semua".</p>
-
-    <div class="flex items-center gap-4">
-        <button type="submit" class="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">{{ $submitLabel }}</button>
-        <a href="{{ route('alerts.index') }}" class="text-sm text-mute hover:underline">Batal</a>
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <x-button>{{ $submitLabel }}</x-button>
+        @isset($cancelUrl)
+            <a href="{{ $cancelUrl }}" class="inline-flex min-h-11 items-center font-semibold text-mute hover:underline">Batal</a>
+        @endisset
     </div>
 </form>

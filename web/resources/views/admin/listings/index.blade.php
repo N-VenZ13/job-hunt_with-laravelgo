@@ -2,50 +2,41 @@
 
 @section('title', 'Kelola lowongan')
 
-@section('content')
-    <div class="flex items-center justify-between gap-4">
-        <h1 class="text-xl font-bold text-ink">Kelola lowongan</h1>
-        <a href="{{ route('admin.listings.create') }}" class="rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Tambah lowongan</a>
-    </div>
-    <p class="mt-1 text-sm text-mute">
-        Lowongan yang diisi manual. Perubahan di sini tampil di website saat fetcher berjalan berikutnya, biasanya dalam satu jam.
-    </p>
+@section('hero')
+    <x-page-title subtitle="Lowongan yang diisi manual. Perubahan di sini tampil di website saat fetcher berjalan berikutnya, biasanya dalam satu jam.">
+        Kelola lowongan
+        <x-slot:aside>
+            <x-button :href="route('admin.listings.create')" variant="on-brand">Tambah lowongan</x-button>
+        </x-slot:aside>
+    </x-page-title>
+@endsection
 
+@section('content')
     @if (session('status'))
-        <p class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
+        <x-notice>{{ session('status') }}</x-notice>
     @endif
 
     @if ($listings->isEmpty())
-        <div class="mt-6 rounded-lg border border-dashed border-edge bg-white p-8 text-center text-sm text-mute">
-            Belum ada lowongan manual.
-        </div>
+        <p class="rounded-2xl bg-soft p-8">Belum ada lowongan manual.</p>
     @else
-        <ul class="mt-6 divide-y divide-line rounded-lg border border-line bg-white">
+        <ul>
             @foreach ($listings as $listing)
-                <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <li class="flex flex-col gap-x-10 gap-y-2 border-t border-line py-5 md:flex-row md:items-center md:justify-between">
                     <div class="min-w-0">
-                        <p class="font-semibold text-ink">{{ $listing->title }}</p>
-                        <p class="mt-0.5 text-sm text-mute">
-                            {{ $listing->company }}
-                            <span class="text-mute">·</span>
-                            {{ $listing->location }}
-                        </p>
-                        <p class="mt-0.5 text-xs">
-                            @if ($listing->isExpired())
-                                <span class="text-mute">Berakhir {{ $listing->last_day->translatedFormat('j F Y') }}</span>
-                            @else
-                                <span class="text-emerald-700">Berlaku sampai {{ $listing->last_day->translatedFormat('j F Y') }}</span>
-                            @endif
+                        <p class="text-lg font-bold leading-snug tracking-tight sm:text-[1.3125rem]">{{ $listing->title }}</p>
+                        <p class="mt-1 text-mute">{{ $listing->company }}, {{ $listing->location }}</p>
+                        <p class="mt-1 text-[0.9375rem] font-semibold {{ $listing->isExpired() ? 'text-mute' : 'text-emerald-800' }}">
+                            {{ $listing->isExpired() ? 'Berakhir' : 'Berlaku sampai' }} {{ $listing->last_day->translatedFormat('j F Y') }}
                         </p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-4 text-sm">
-                        <a href="{{ $listing->url }}" target="_blank" rel="noopener" class="text-brand hover:underline">Pengumuman &nearr;</a>
-                        <a href="{{ route('admin.listings.edit', $listing) }}" class="text-brand hover:underline">Ubah</a>
+                    <div class="flex flex-none items-center gap-5 font-semibold">
+                        <a href="{{ $listing->url }}" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center gap-2 text-brand underline">Pengumuman <x-icon-out /></a>
+                        <a href="{{ route('admin.listings.edit', $listing) }}" class="inline-flex min-h-11 items-center text-brand underline">Ubah</a>
                         <form method="POST" action="{{ route('admin.listings.destroy', $listing) }}"
                               onsubmit="return confirm('Hapus lowongan ini?')">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="text-red-600 hover:underline">Hapus</button>
+                            <button type="submit" class="min-h-11 text-red-700 hover:underline">Hapus</button>
                         </form>
                     </div>
                 </li>

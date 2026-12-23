@@ -10,13 +10,13 @@ Nol Tahun mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis,
 
 ## Tampilan
 
-![Daftar lowongan dengan filter level junior dan lokasi Jakarta](docs/images/job-list.png)
+![Halaman utama: grafik lowongan per tahun pengalaman dan daftar yang menerima 0 tahun](docs/images/job-list.png)
 
 | Statistik | Status sumber |
 |---|---|
 | ![Halaman statistik: skill paling dicari menurut jumlah perusahaan](docs/images/stats.png) | ![Halaman status: kesehatan, keberhasilan, dan durasi setiap sumber](docs/images/source-status.png) |
 
-Data asli dari sumber-sumber di bawah, diambil 20 Desember 2026.
+Data asli dari sumber-sumber di bawah, diambil 23 Desember 2026.
 
 ## Arsitektur
 
@@ -172,7 +172,7 @@ Halaman yang tersedia:
 - `/jobs/{id}` — detail lowongan dengan pengalaman yang diminta sebagai angka besar, deskripsi, dan tombol menuju halaman asli di sumbernya, yang di HP selalu menempel di bawah layar. Di bawahnya ada paling banyak tiga lowongan lain yang meminta pengalaman sama, diurutkan dari yang teknologinya paling mirip. Untuk lowongan dari halaman karier perusahaan, deskripsinya hanya ringkasan (600 karakter pertama) dengan tautan ke teks lengkap. Lowongan yang sudah ditutup tetap bisa dibuka, dengan keterangan bahwa lowongan itu sudah tidak tercantum.
 
 - `/register`, `/login`, `/forgot-password` — akun pengguna (dibangun dengan [Laravel Fortify](https://github.com/laravel/fortify), tampilan sendiri). Login dibatasi 5 percobaan per menit per email dan IP. Form lupa password memberi jawaban yang sama untuk email terdaftar maupun tidak, supaya tidak bisa dipakai mengecek siapa yang punya akun.
-- `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level, teknologi; minimal satu, maksimal 10 per pengguna). Bisa dibuat dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
+- `/alerts` — **Alert saya**: pencarian yang disimpan (kata kunci, lokasi, tipe kerja, level, teknologi; minimal satu, maksimal 10 per pengguna). Dibuat dari formulir di halaman itu, atau dari tombol "Simpan pencarian ini sebagai alert" di halaman daftar. Alert aktif dikirim lewat email harian.
 - `/applications` — **Lamaran saya**: tracker lowongan yang disimpan, dengan status (disimpan, dilamar, interview, tawaran, ditolak) dan catatan pribadi. Lowongan disimpan dari halaman daftar atau halaman detail.
 - `/admin/listings` — **Kelola lowongan**: admin menambah, mengubah, dan menghapus lowongan lokal yang tidak ada di sumber terbuka. Tautan ke pengumuman asli dan tanggal terakhir tampil (maksimal 90 hari) wajib diisi. Pengguna lain mendapat 404. Hak admin hanya bisa diberikan dari server: `php artisan users:admin email@contoh.com` (cabut dengan `--revoke`).
 - `/stats` — **Statistik**: skill paling dicari (bisa dipersempit per kategori), lowongan terbuka per kota, dan lowongan baru per minggu selama 12 minggu terakhir (Senin–Minggu WIB). Semua angka mentah ikut ditampilkan, tanpa library grafik.
@@ -351,4 +351,4 @@ Perusahaan yang saat ini diambil: StraitsX dan Xendit (Greenhouse); Ajaib, Techc
   - `/stats`: skill paling dicari menurut jumlah perusahaan, lowongan per kota, tren mingguan dalam WIB
   - `/status`: kesehatan setiap sumber; error diklasifikasikan di Go dengan `errors.Is`/`errors.As`, publik hanya melihat jenisnya
   - Benchmark: 24 sumber selesai dalam 0,33 detik secara paralel, dibanding 3,24 detik berurutan
-- [x] **Setelah Tahap 3:** filter teknologi di daftar dan alert, full-text search
+- [x] **Setelah Tahap 3:** filter teknologi di daftar dan alert, full-text search, pencarian menurut pengalaman, desain ulang

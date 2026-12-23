@@ -5,8 +5,6 @@
     $select = 'mt-1.5 h-12 w-full rounded-xl border border-edge bg-white px-3 text-base text-ink';
 @endphp
 
-@section('width', 'max-w-[82.5rem] md:px-10')
-
 @section('hero')
     {{-- On phones: heading, chart, form. From lg up the chart sits beside both. --}}
     <div class="grid gap-x-16 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-end">
@@ -74,13 +72,11 @@
 
 @section('content')
     @if (session('status'))
-        <p class="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">{{ session('status') }}</p>
+        <x-notice>{{ session('status') }}</x-notice>
     @endif
 
     @if ($errors->any())
-        <p class="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-amber-800">
-            Beberapa filter di tautan tidak valid, jadi semua lowongan ditampilkan.
-        </p>
+        <x-notice tone="warning">Beberapa filter di tautan tidak valid, jadi semua lowongan ditampilkan.</x-notice>
     @endif
 
     @unless ($search->isEmpty())

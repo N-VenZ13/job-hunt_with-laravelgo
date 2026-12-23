@@ -52,7 +52,7 @@ class JobApplicationTest extends TestCase
 
         $this->actingAs($application->user)
             ->post(route('applications.store'), ['job_listing_id' => $application->job_listing_id])
-            ->assertSessionHas('status', 'Lowongan ini sudah ada di tracker Anda.');
+            ->assertSessionHas('status', 'Lowongan ini sudah ada di tracker kamu.');
 
         $this->assertDatabaseCount('applications', 1);
         $this->assertSame(ApplicationStatus::Interview, $application->fresh()->status);

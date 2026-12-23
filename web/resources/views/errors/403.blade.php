@@ -2,16 +2,14 @@
 
 @section('title', 'Tidak bisa dilanjutkan')
 
-@section('content')
+@section('hero')
     {{-- Policies may give their own reason, e.g. the alert limit. --}}
-    <div class="mx-auto max-w-md rounded-lg border border-line bg-white p-6 text-center">
-        <h1 class="text-xl font-bold text-ink">Tidak bisa dilanjutkan</h1>
-        <p class="mt-2 text-sm text-mute">{{ __($exception->getMessage() ?: 'This action is unauthorized.') }}</p>
-        <div class="mt-6 flex justify-center gap-6 text-sm font-medium">
-            @auth
-                <a href="{{ route('alerts.index') }}" class="text-brand hover:underline">Alert saya</a>
-            @endauth
-            <a href="{{ route('jobs.index') }}" class="text-brand hover:underline">Ke daftar lowongan</a>
-        </div>
-    </div>
+    <x-error-page code="403" title="Tidak bisa dilanjutkan">
+        {{ __($exception->getMessage() ?: 'This action is unauthorized.') }}
+        @auth
+            <x-slot:actions>
+                <x-button :href="route('alerts.index')" variant="on-brand">Alert saya</x-button>
+            </x-slot:actions>
+        @endauth
+    </x-error-page>
 @endsection

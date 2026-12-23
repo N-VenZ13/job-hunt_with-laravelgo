@@ -2,10 +2,12 @@
 
 @section('title', 'Ubah lowongan')
 
-@section('content')
-    <div class="mx-auto max-w-xl rounded-lg border border-line bg-white p-6">
-        <h1 class="text-xl font-bold text-ink">Ubah lowongan</h1>
+@section('hero')
+    <x-page-title :subtitle="$listing->title.', '.$listing->company">Ubah lowongan</x-page-title>
+@endsection
 
+@section('content')
+    <div class="max-w-2xl">
         @include('admin.listings._form', [
             'action' => route('admin.listings.update', $listing),
             'method' => 'PUT',

@@ -4,44 +4,44 @@
 
 @php($wib = fn ($time) => $time->timezone(config('app.display_timezone'))->translatedFormat('j F Y H:i T'))
 
-@section('content')
-    <h1 class="text-xl font-bold text-ink">Status sumber data</h1>
-    <p class="mt-1 text-sm text-mute">
-        <strong>{{ $healthyCount }} dari {{ $activeCount }}</strong> sumber aktif sehat.
-        Fetcher mengambil setiap sumber paling sering 4 kali sehari, sesuai ketentuan sumbernya.
-    </p>
-    <p class="mt-2 text-xs text-mute">
-        "Tertinggal" berarti sumber belum berhasil diambil lebih dari {{ \App\Queries\SourceHealth::STALE_AFTER_HOURS }} jam.
-        Angka keberhasilan dan rata-rata durasi dihitung dari {{ \App\Queries\SourceHealth::WINDOW_DAYS }} hari terakhir.
-    </p>
+@section('hero')
+    <x-page-title subtitle="Setiap sumber diambil paling sering 4 kali sehari, sesuai ketentuannya">
+        {{ $activeCount > 0 ? "{$healthyCount} dari {$activeCount} sumber sehat" : 'Status sumber data' }}
+    </x-page-title>
+@endsection
 
+@section('content')
     @if ($sources->isEmpty())
-        <div class="mt-6 rounded-lg border border-dashed border-edge bg-white p-8 text-center text-sm text-mute">
-            Belum ada sumber data.
-        </div>
+        <p class="rounded-2xl bg-soft p-8">Belum ada sumber data.</p>
     @else
-        <ul class="mt-6 space-y-3">
+        <p class="mb-8 max-w-[80ch] text-mute">
+            "Tertinggal" berarti sumber belum berhasil diambil lebih dari {{ \App\Queries\SourceHealth::STALE_AFTER_HOURS }} jam.
+            Angka keberhasilan dan rata-rata durasi dihitung dari {{ \App\Queries\SourceHealth::WINDOW_DAYS }} hari terakhir.
+        </p>
+
+        <ul>
             @foreach ($sources as $source)
-                <li class="rounded-lg border border-line bg-white p-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="font-semibold text-ink">{{ $source->name }}</h2>
-                        <span @class([
-                            'rounded-full px-2 py-0.5 text-xs font-medium',
-                            'bg-emerald-50 text-emerald-700' => $source->state === \App\Queries\SourceStatus::HEALTHY,
-                            'bg-amber-50 text-amber-800' => $source->state === \App\Queries\SourceStatus::FAILING,
-                            'bg-rose-50 text-rose-700' => $source->state === \App\Queries\SourceStatus::STALE,
-                            'bg-soft text-mute' => in_array($source->state, [\App\Queries\SourceStatus::NEVER, \App\Queries\SourceStatus::INACTIVE], true),
-                        ])>{{ $source->stateLabel() }}</span>
+                <li class="grid gap-x-10 gap-y-3 border-t border-line py-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+                    <div>
+                        <h2 class="text-lg font-bold leading-snug tracking-tight">{{ $source->name }}</h2>
+                        <p class="mt-1.5">
+                            <span @class([
+                                'rounded-md px-2 text-[0.9375rem] font-semibold',
+                                'bg-emerald-50 text-emerald-800' => $source->state === \App\Queries\SourceStatus::HEALTHY,
+                                'bg-amber-100 text-amber-900' => $source->state === \App\Queries\SourceStatus::FAILING,
+                                'bg-red-700 text-white' => $source->state === \App\Queries\SourceStatus::STALE,
+                                'text-mute ring-1 ring-inset ring-edge' => in_array($source->state, [\App\Queries\SourceStatus::NEVER, \App\Queries\SourceStatus::INACTIVE], true),
+                            ])>{{ $source->stateLabel() }}</span>
+                        </p>
+                        @if ($source->errorLabel())
+                            <p class="mt-2 text-[0.9375rem]">Error terakhir: {{ $source->errorLabel() }}</p>
+                        @endif
                     </div>
 
-                    @if ($source->errorLabel())
-                        <p class="mt-2 text-sm text-amber-800">Error terakhir: {{ $source->errorLabel() }}</p>
-                    @endif
-
-                    <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-5">
+                    <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 min-[75rem]:grid-cols-5">
                         <div>
-                            <dt class="text-xs text-mute">Percobaan terakhir</dt>
-                            <dd class="text-ink">
+                            <dt class="text-[0.9375rem] text-mute">Percobaan terakhir</dt>
+                            <dd class="font-semibold">
                                 @if ($source->lastAttemptAt)
                                     <time datetime="{{ $source->lastAttemptAt->toIso8601String() }}" title="{{ $wib($source->lastAttemptAt) }}">{{ $source->lastAttemptAt->diffForHumans() }}</time>
                                 @else
@@ -50,8 +50,8 @@
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-mute">Terakhir berhasil</dt>
-                            <dd class="text-ink">
+                            <dt class="text-[0.9375rem] text-mute">Terakhir berhasil</dt>
+                            <dd class="font-semibold">
                                 @if ($source->lastSuccessAt)
                                     <time datetime="{{ $source->lastSuccessAt->toIso8601String() }}" title="{{ $wib($source->lastSuccessAt) }}">{{ $source->lastSuccessAt->diffForHumans() }}</time>
                                 @else
@@ -60,19 +60,19 @@
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-mute">Berhasil ({{ \App\Queries\SourceHealth::WINDOW_DAYS }} hari)</dt>
-                            <dd class="tabular-nums text-ink">{{ $source->successes }}/{{ $source->attempts }}</dd>
+                            <dt class="text-[0.9375rem] text-mute">Berhasil ({{ \App\Queries\SourceHealth::WINDOW_DAYS }} hari)</dt>
+                            <dd class="font-semibold tabular-nums">{{ $source->successes }}/{{ $source->attempts }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-mute">Durasi terakhir · rata-rata</dt>
-                            <dd class="tabular-nums text-ink">
+                            <dt class="text-[0.9375rem] text-mute">Durasi terakhir</dt>
+                            <dd class="font-semibold tabular-nums">
                                 {{ \App\Queries\SourceStatus::formatDuration($source->lastDurationMs) }}
-                                · {{ \App\Queries\SourceStatus::formatDuration($source->averageDurationMs) }}
+                                <span class="block text-[0.9375rem] font-normal text-mute">rata-rata {{ \App\Queries\SourceStatus::formatDuration($source->averageDurationMs) }}</span>
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-mute">Lowongan terbuka</dt>
-                            <dd class="tabular-nums text-ink">{{ $source->openListings }}</dd>
+                            <dt class="text-[0.9375rem] text-mute">Lowongan terbuka</dt>
+                            <dd class="font-semibold tabular-nums">{{ $source->openListings }}</dd>
                         </div>
                     </dl>
                 </li>

@@ -64,7 +64,7 @@ class PasswordResetTest extends TestCase
             'password' => 'password-baru-panjang',
             'password_confirmation' => 'password-baru-panjang',
         ])->assertRedirect(route('login'))
-            ->assertSessionHas('status', 'Password Anda sudah diganti. Silakan masuk.');
+            ->assertSessionHas('status', 'Password kamu sudah diganti. Silakan masuk.');
 
         $this->assertTrue(Hash::check('password-baru-panjang', $user->fresh()->password));
     }

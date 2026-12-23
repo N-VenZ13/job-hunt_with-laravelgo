@@ -46,9 +46,11 @@
         @endif
     </header>
 
-    <main class="mx-auto w-full flex-1 px-5 py-8 @yield('width', 'max-w-4xl')">
-        @yield('content')
-    </main>
+    @hasSection('full')
+        <main class="flex flex-1 flex-col">@yield('full')</main>
+    @else
+        <main class="mx-auto w-full max-w-[82.5rem] flex-1 px-5 py-8 md:px-10">@yield('content')</main>
+    @endif
 
     <footer class="border-t border-line">
         <div class="mx-auto flex max-w-[82.5rem] flex-wrap gap-x-7 gap-y-2 px-5 py-6 text-[0.9375rem] text-mute md:px-10">

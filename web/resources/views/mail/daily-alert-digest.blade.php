@@ -1,14 +1,14 @@
 <x-mail::message>
 # Halo, {{ $user->name }}
 
-Ada lowongan baru yang cocok dengan alert Anda.
+Ada lowongan baru yang cocok dengan alert kamu.
 
 @foreach ($sections as $section)
 ## {{ $section['alert']->summary }}
 
 @foreach ($section['listings']->take($limit) as $listing)
 - [{{ $listing->title }}]({{ route('jobs.show', $listing) }})
-  {{ $listing->company }} · {{ $listing->location ?? 'Lokasi tidak disebutkan' }}
+  di {{ $listing->company }}, {{ $listing->location ?? 'lokasi tidak disebutkan' }}
 @endforeach
 @if ($section['listings']->count() > $limit)
 
@@ -20,5 +20,5 @@ Ada lowongan baru yang cocok dengan alert Anda.
 Kelola alert
 </x-mail::button>
 
-Anda menerima email ini karena menyimpan alert di {{ config('app.name') }}. Alert bisa dinonaktifkan atau dihapus kapan saja di halaman Alert saya.
+Kamu menerima email ini karena menyimpan alert di {{ config('app.name') }}. Alert bisa dinonaktifkan atau dihapus kapan saja di halaman Alert saya.
 </x-mail::message>

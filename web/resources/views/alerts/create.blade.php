@@ -2,14 +2,16 @@
 
 @section('title', 'Tambah alert')
 
-@section('content')
-    <div class="mx-auto max-w-xl rounded-lg border border-line bg-white p-6">
-        <h1 class="text-xl font-bold text-ink">Tambah alert</h1>
-        <p class="mt-1 text-sm text-mute">Lowongan baru yang cocok akan dikirim ke email Anda setiap pagi.</p>
+@section('hero')
+    <x-page-title subtitle="Lowongan baru yang cocok dikirim ke emailmu setiap pagi">Tambah alert</x-page-title>
+@endsection
 
+@section('content')
+    <div class="max-w-2xl">
         @include('alerts._form', [
             'action' => route('alerts.store'),
             'submitLabel' => 'Simpan alert',
+            'cancelUrl' => route('alerts.index'),
         ])
     </div>
 @endsection

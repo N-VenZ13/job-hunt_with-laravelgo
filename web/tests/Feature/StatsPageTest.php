@@ -27,8 +27,7 @@ class StatsPageTest extends TestCase
         JobListing::factory()->closed()->create(['company' => 'Initech']);
 
         $this->get(route('stats'))
-            ->assertSeeText('3 lowongan terbuka')
-            ->assertSeeText('2 perusahaan');
+            ->assertSeeHtmlInOrder(['>3</span> lowongan terbuka', '>2</span> perusahaan']);
     }
 
     public function test_skills_are_ranked_by_companies_not_by_listings(): void
@@ -52,7 +51,33 @@ class StatsPageTest extends TestCase
         $this->assertSame([2, 1], $tags->pluck('companies')->all());
 
         $this->get(route('stats'))
-            ->assertSeeInOrder(['Go', '3 lowongan · 2 perusahaan', 'Java', '3 lowongan · 1 perusahaan']);
+            ->assertSeeTextInOrder(['Go', '3 lowongan · 2 perusahaan', 'Java', '3 lowongan · 1 perusahaan']);
+    }
+
+    public function test_the_heading_names_the_most_wanted_skill(): void
+    {
+        $go = Tag::factory()->create(['name' => 'Go', 'category' => 'language']);
+        $redis = Tag::factory()->create(['name' => 'Redis', 'category' => 'database']);
+        JobListing::factory()->hasAttached($go)->create(['company' => 'Alpha']);
+        JobListing::factory()->hasAttached($go)->hasAttached($redis)->create(['company' => 'Beta']);
+        JobListing::factory()->create(['company' => 'Gamma']);
+
+        $this->get(route('stats'))
+            ->assertSee('Go paling banyak dicari')
+            ->assertSee('Diminta 2 dari 3 perusahaan');
+        $this->get(route('stats', ['category' => 'database']))
+            ->assertSee('Database: Redis paling banyak dicari')
+            ->assertSee('Diminta 1 dari 3 perusahaan');
+    }
+
+    public function test_a_shared_first_place_names_no_winner(): void
+    {
+        JobListing::factory()->create(['company' => 'Alpha'])->tags()->attach([
+            Tag::factory()->create(['name' => 'Go'])->id,
+            Tag::factory()->create(['name' => 'Java'])->id,
+        ]);
+
+        $this->get(route('stats'))->assertSee('Statistik lowongan')->assertDontSee('paling banyak dicari');
     }
 
     public function test_skills_can_be_narrowed_to_one_category(): void

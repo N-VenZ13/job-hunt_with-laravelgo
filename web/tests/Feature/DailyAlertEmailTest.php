@@ -78,10 +78,22 @@ class DailyAlertEmailTest extends TestCase
         Mail::assertSentCount(1);
         Mail::assertSent(DailyAlertDigest::class, function (DailyAlertDigest $mail) use ($user, $laravel, $golang) {
             return $mail->hasTo($user->email)
-                && $mail->hasSubject('2 lowongan baru untuk alert Anda')
+                && $mail->hasSubject('2 lowongan baru untuk alert kamu')
                 && $mail->sections->pluck('alert.id')->all() === [$laravel->id, $golang->id];
         });
         $this->assertDatabaseCount('job_alert_deliveries', 2);
+    }
+
+    public function test_the_email_uses_the_colours_of_the_site(): void
+    {
+        $alert = JobAlert::factory()->create(['keyword' => 'Laravel']);
+        $html = (new DailyAlertDigest($alert->user, collect([
+            ['alert' => $alert, 'listings' => JobListing::query()->whereKey($this->listing([])->id)->get()],
+        ])))->render();
+
+        // Inlined on the elements, because email clients ignore stylesheets.
+        $this->assertMatchesRegularExpression('/class="header"[^>]*background-color: #1b36d6/', $html);
+        $this->assertMatchesRegularExpression('/class="button button-primary"[^>]*background-color: #1b36d6/', $html);
     }
 
     public function test_only_open_recent_matching_listings_are_sent(): void

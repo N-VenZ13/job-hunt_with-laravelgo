@@ -2,64 +2,69 @@
 
 @section('title', 'Alert saya')
 
-@section('content')
-    <div class="flex items-center justify-between gap-4">
-        <h1 class="text-xl font-bold text-ink">Alert saya</h1>
-        @if ($canCreate)
-            <a href="{{ route('alerts.create') }}" class="rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Tambah alert</a>
-        @endif
-    </div>
-    <p class="mt-1 text-sm text-mute">
-        Pencarian yang Anda simpan. Maksimal {{ \App\Models\JobAlert::MAX_PER_USER }} alert.
-    </p>
+@section('hero')
+    <x-page-title subtitle="Lowongan baru yang cocok dikirim ke emailmu setiap pagi">Alert saya</x-page-title>
+@endsection
 
+@section('content')
     @if (session('status') && session('status') !== 'verification-link-sent')
-        <p class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
+        <x-notice>{{ session('status') }}</x-notice>
     @endif
 
     @if (! auth()->user()->hasVerifiedEmail())
-        <div class="mt-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <x-notice tone="warning">
             <p>
                 Email <strong>{{ auth()->user()->email }}</strong> belum diverifikasi.
-                Alert tetap tersimpan, tetapi email harian baru dikirim setelah Anda mengklik tautan verifikasi di email kami.
+                Alert tetap tersimpan, tetapi email harian baru dikirim setelah kamu mengklik tautan verifikasi di email kami.
             </p>
             @include('auth.partials.verification-resend')
-        </div>
+        </x-notice>
     @elseif (request()->boolean('verified'))
-        <p class="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Email terverifikasi. Alert aktif akan dikirim setiap pagi pukul 07.00 WIB.</p>
+        <x-notice>Email terverifikasi. Alert aktif akan dikirim setiap pagi pukul 07.00 WIB.</x-notice>
     @endif
 
-    @if ($alerts->isEmpty())
-        <div class="mt-6 rounded-lg border border-dashed border-edge bg-white p-8 text-center text-sm text-mute">
-            Belum ada alert. Cari lowongan di <a href="{{ route('jobs.index') }}" class="text-brand hover:underline">daftar lowongan</a>,
-            lalu pilih "Simpan pencarian ini sebagai alert".
-        </div>
-    @else
-        <ul class="mt-6 divide-y divide-line rounded-lg border border-line bg-white">
-            @foreach ($alerts as $alert)
-                <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="min-w-0">
-                        <p class="font-semibold text-ink">{{ $alert->summary }}</p>
-                        <p class="mt-0.5 text-xs">
-                            @if ($alert->is_active)
-                                <span class="text-emerald-700">Aktif</span>
-                            @else
-                                <span class="text-mute">Nonaktif</span>
-                            @endif
-                        </p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-4 text-sm">
-                        <a href="{{ route('jobs.index', $alert->listFilters()) }}" class="text-brand hover:underline">Lihat lowongan</a>
-                        <a href="{{ route('alerts.edit', $alert) }}" class="text-brand hover:underline">Ubah</a>
-                        <form method="POST" action="{{ route('alerts.destroy', $alert) }}"
-                              onsubmit="return confirm('Hapus alert ini?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="text-red-600 hover:underline">Hapus</button>
-                        </form>
-                    </div>
-                </li>
-            @endforeach
-        </ul>
-    @endif
+    <div class="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-start">
+        <section>
+            <h2 class="mb-3 text-xl font-bold tracking-tight">{{ $alerts->count() }} dari {{ \App\Models\JobAlert::MAX_PER_USER }} alert terpakai</h2>
+            @if ($alerts->isEmpty())
+                <p class="border-t border-line pt-4 text-mute">
+                    Belum ada alert. Isi formulir di halaman ini, atau cari di
+                    <a href="{{ route('jobs.index') }}" class="font-semibold text-brand underline">daftar lowongan</a>
+                    lalu pilih "Simpan pencarian ini sebagai alert".
+                </p>
+            @else
+                <ul>
+                    @foreach ($alerts as $alert)
+                        <li class="flex flex-col gap-x-6 border-t border-line py-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="min-w-0">
+                                <p class="text-lg font-bold leading-snug tracking-tight">{{ $alert->summary }}</p>
+                                <p class="mt-0.5 text-mute">{{ $alert->is_active ? 'Dikirim setiap pagi, 07.00 WIB' : 'Dijeda' }}</p>
+                            </div>
+                            <div class="flex flex-none items-center gap-5 font-semibold">
+                                <a href="{{ route('jobs.index', $alert->listFilters()) }}" class="inline-flex min-h-11 items-center text-brand underline">Lihat lowongan</a>
+                                <a href="{{ route('alerts.edit', $alert) }}" class="inline-flex min-h-11 items-center text-brand underline">Ubah</a>
+                                <form method="POST" action="{{ route('alerts.destroy', $alert) }}"
+                                      onsubmit="return confirm('Hapus alert ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="min-h-11 text-red-700 hover:underline">Hapus</button>
+                                </form>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+
+        @if ($canCreate)
+            <section class="rounded-2xl bg-soft p-6 sm:p-7">
+                <h2 class="mb-5 text-xl font-bold tracking-tight">Alert baru</h2>
+                @include('alerts._form', [
+                    'alert' => new \App\Models\JobAlert,
+                    'action' => route('alerts.store'),
+                    'submitLabel' => 'Simpan alert',
+                ])
+            </section>
+        @endif
+    </div>
 @endsection
