@@ -100,6 +100,43 @@ WHERE jl.id = $1
 	WHERE s.job_listing_id = jl.id AND s.source_id <> $2
   )`
 
+// TidyLocations applies the current rules of normalize.TidyLocation to the
+// listings already saved, and returns how many changed. A listing keeps the
+// location it was first saved with, because the same vacancy posted for
+// several offices would otherwise change on every fetch. So a new rule never
+// reaches old listings through SaveFetch.
+func (s *Store) TidyLocations(ctx context.Context) (int, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT location FROM job_listings WHERE location IS NOT NULL`)
+	if err != nil {
+		return 0, fmt.Errorf("query locations: %w", err)
+	}
+	saved, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, fmt.Errorf("read locations: %w", err)
+	}
+
+	var before, after []string
+	for _, location := range saved {
+		if tidy := normalize.TidyLocation(location); tidy != location {
+			before = append(before, location)
+			after = append(after, tidy)
+		}
+	}
+	if len(before) == 0 {
+		return 0, nil
+	}
+
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE job_listings jl SET location = nullif(t.after, ''), updated_at = now()
+		FROM unnest($1::text[], $2::text[]) AS t(before, after)
+		WHERE jl.location = t.before`,
+		before, after)
+	if err != nil {
+		return 0, fmt.Errorf("update locations: %w", err)
+	}
+	return int(tag.RowsAffected()), nil
+}
+
 // The source row always follows the latest data from that source, including
 // which listing it belongs to, in case the title changed at the source.
 const upsertListingSource = `

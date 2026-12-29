@@ -74,6 +74,11 @@ func run(logger *slog.Logger, once bool) error {
 	if err := st.SyncTags(connectCtx, normalize.Tags()); err != nil {
 		return err
 	}
+	if n, err := st.TidyLocations(connectCtx); err != nil {
+		return err
+	} else if n > 0 {
+		logger.Info("tidied saved locations", "listings", n)
+	}
 
 	// One client shared by every adapter: it reuses connections, and the
 	// timeout guarantees a dead source cannot hang a run forever.
