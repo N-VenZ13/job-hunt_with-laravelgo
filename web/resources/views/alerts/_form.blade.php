@@ -15,6 +15,10 @@
     <x-form.input name="location" label="Lokasi" :value="$alert->location" maxlength="100"
                   placeholder="Kota atau negara, misalnya Palembang" />
 
+    <x-form.select name="experience" label="Pengalaman" :value="$alert->experience"
+                   :options="array_map(ucfirst(...), \App\Queries\JobSearch::experienceChoices())"
+                   hint="Lowongan yang meminta sebanyak ini atau kurang." />
+
     <div class="grid gap-5 sm:grid-cols-3">
         <x-form.select name="level" label="Level" :value="$alert->level" :options="\App\Models\JobListing::LEVELS" />
         <x-form.select name="remote_type" label="Tipe kerja" :value="$alert->remote_type" :options="\App\Models\JobListing::REMOTE_TYPES" />

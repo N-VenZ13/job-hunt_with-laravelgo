@@ -137,6 +137,27 @@ class DailyAlertEmailTest extends TestCase
         });
     }
 
+    public function test_a_zero_years_alert_sends_and_links_only_what_asks_for_none(): void
+    {
+        Mail::fake();
+        $alert = JobAlert::factory()->create(['keyword' => null, 'location' => null, 'level' => null, 'experience' => '0']);
+
+        $this->listing(['title' => 'Asks For One', 'min_experience_years' => 1]);
+        $this->listing(['title' => 'Does Not Say', 'min_experience_years' => null]);
+        for ($i = 0; $i <= JobAlert::MAX_LISTINGS_PER_EMAIL; $i++) {
+            $this->listing(['title' => "Asks For None {$i}", 'min_experience_years' => 0]);
+        }
+
+        SendDailyAlertDigest::dispatchSync($alert->user);
+
+        Mail::sent(DailyAlertDigest::class)->sole()
+            ->assertSeeInHtml('Pengalaman 0 tahun')
+            ->assertSeeInHtml('Dan 1 lowongan lainnya')
+            ->assertSeeInHtml('href="'.e(route('jobs.index', ['experience' => '0'])).'"', false)
+            ->assertDontSeeInHtml('Asks For One')
+            ->assertDontSeeInHtml('Does Not Say');
+    }
+
     public function test_listings_only_found_on_a_source_that_forbids_email_are_left_out(): void
     {
         Mail::fake();
