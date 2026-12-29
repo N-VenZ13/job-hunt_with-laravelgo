@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\JobAlert;
 use App\Models\JobListing;
+use App\Queries\JobSearch;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -36,6 +37,7 @@ class JobAlertRequest extends FormRequest
             'location' => ['nullable', 'string', 'max:100'],
             'remote_type' => ['nullable', Rule::in(array_keys(JobListing::REMOTE_TYPES))],
             'level' => ['nullable', Rule::in(array_keys(JobListing::LEVELS))],
+            'experience' => ['nullable', Rule::in(array_keys(JobSearch::experienceChoices()))],
             'tag_id' => ['nullable', 'integer', Rule::exists('tags', 'id')],
             'is_active' => ['boolean'],
         ];
@@ -46,6 +48,7 @@ class JobAlertRequest extends FormRequest
         return [
             'keyword' => 'kata kunci',
             'remote_type' => 'tipe kerja',
+            'experience' => 'pengalaman',
             'tag_id' => 'teknologi',
         ];
     }
@@ -60,7 +63,7 @@ class JobAlertRequest extends FormRequest
                 $filters = array_filter($this->only(JobAlert::FILTERS), filled(...));
 
                 if ($filters === []) {
-                    $validator->errors()->add('filters', 'Isi minimal satu: kata kunci, lokasi, tipe kerja, level, atau teknologi.');
+                    $validator->errors()->add('filters', 'Isi minimal satu: kata kunci, lokasi, pengalaman, level, tipe kerja, atau teknologi.');
                 }
             },
         ];

@@ -20,6 +20,26 @@ class JobSearch
     public const UNKNOWN_YEARS = 'unknown';
 
     /**
+     * Every choice of experience, by its value in the URL and in an alert.
+     *
+     * @return array<int|string, string>
+     */
+    public static function experienceChoices(): array
+    {
+        $years = array_map(fn (int $n): string => "{$n} tahun", range(0, self::MAX_YEARS - 1));
+
+        return [...$years, self::MAX_YEARS => self::MAX_YEARS.'+ tahun', self::UNKNOWN_YEARS => 'tidak disebut'];
+    }
+
+    /**
+     * For example "Pengalaman 0 tahun".
+     */
+    public static function experienceLabel(string $value): string
+    {
+        return 'Pengalaman '.self::experienceChoices()[$value];
+    }
+
+    /**
      * Only the filters in use. Kept with filled(), not with a bare
      * array_filter(): that one also drops "0", the most important choice here.
      *
@@ -163,11 +183,7 @@ class JobSearch
     public function activeFilters(): array
     {
         $labels = [
-            'experience' => fn (string $v): string => match ($v) {
-                self::UNKNOWN_YEARS => 'Pengalaman tidak disebut',
-                (string) self::MAX_YEARS => "Pengalaman {$v}+ tahun",
-                default => "Pengalaman {$v} tahun",
-            },
+            'experience' => self::experienceLabel(...),
             'q' => fn (string $v): string => "\"{$v}\"",
             'in_description' => fn (): string => 'Termasuk deskripsi',
             'location' => fn (string $v): string => $v,
@@ -211,8 +227,9 @@ class JobSearch
             'location' => $this->filters['location'] ?? null,
             'remote_type' => $this->filters['remote'] ?? null,
             'level' => $this->filters['level'] ?? null,
+            'experience' => $this->filters['experience'] ?? null,
             'tag_id' => $this->tag()?->id,
-        ]);
+        ], filled(...));
     }
 
     private function describe(): string

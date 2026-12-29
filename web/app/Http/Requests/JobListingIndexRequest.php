@@ -26,7 +26,7 @@ class JobListingIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'experience' => ['nullable', Rule::in([...range(0, JobSearch::MAX_YEARS), JobSearch::UNKNOWN_YEARS])],
+            'experience' => ['nullable', Rule::in(array_keys(JobSearch::experienceChoices()))],
             'q' => ['nullable', 'string', 'max:100'],
             'in_description' => ['nullable', 'boolean'],
             'location' => ['nullable', 'string', 'max:100'],

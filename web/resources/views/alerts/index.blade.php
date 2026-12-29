@@ -35,7 +35,7 @@
             @else
                 <ul>
                     @foreach ($alerts as $alert)
-                        <li class="flex flex-col gap-x-6 border-t border-line py-4 sm:flex-row sm:items-center sm:justify-between">
+                        <li class="flex flex-col gap-x-6 border-t border-line py-4 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-start xl:flex-row xl:items-center">
                             <div class="min-w-0">
                                 <p class="text-lg font-bold leading-snug tracking-tight">{{ $alert->summary }}</p>
                                 <p class="mt-0.5 text-mute">{{ $alert->is_active ? 'Dikirim setiap pagi, 07.00 WIB' : 'Dijeda' }}</p>

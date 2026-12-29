@@ -81,7 +81,7 @@ class JobAlertTest extends TestCase
     {
         $this->actingAs(User::factory()->create())
             ->post(route('alerts.store'), ['keyword' => '   ', 'location' => '', 'is_active' => '1'])
-            ->assertSessionHasErrors(['filters' => 'Isi minimal satu: kata kunci, lokasi, tipe kerja, level, atau teknologi.']);
+            ->assertSessionHasErrors(['filters' => 'Isi minimal satu: kata kunci, lokasi, pengalaman, level, tipe kerja, atau teknologi.']);
 
         $this->assertDatabaseCount('job_alerts', 0);
     }
@@ -94,6 +94,54 @@ class JobAlertTest extends TestCase
                 'remote_type' => 'mars',
                 'level' => 'ceo',
             ])->assertSessionHasErrors(['keyword', 'remote_type', 'level']);
+
+        $this->assertDatabaseCount('job_alerts', 0);
+    }
+
+    public function test_zero_years_survives_from_the_job_list_to_the_saved_alert(): void
+    {
+        $user = User::factory()->create();
+        $formUrl = route('alerts.create', ['experience' => '0']);
+
+        // "0" is empty to PHP, so each of these steps could lose it.
+        $this->get(route('jobs.index', ['experience' => 0]))->assertSee('href="'.e($formUrl).'"', false);
+        $this->actingAs($user)->get($formUrl)
+            ->assertSeeInOrder(['<select id="experience" name="experience"', '<option value="0" selected>0 tahun', '</select>'], false);
+        $this->post(route('alerts.store'), ['experience' => '0', 'is_active' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('alerts.index'));
+
+        $this->assertSame('0', $user->jobAlerts()->sole()->experience);
+        $this->get(route('alerts.index'))
+            ->assertSee('Pengalaman 0 tahun')
+            ->assertSee('href="'.e(route('jobs.index', ['experience' => '0'])).'"', false);
+    }
+
+    public function test_any_experience_is_the_default_and_can_be_chosen_again(): void
+    {
+        $alert = JobAlert::factory()->create(['keyword' => 'Backend', 'location' => null, 'level' => null]);
+        $this->actingAs($alert->user);
+
+        // "Semua" and "0 tahun" are different choices.
+        $this->get(route('alerts.edit', $alert))->assertDontSeeHtml('<option value="0" selected');
+        $this->assertSame('Backend', $alert->fresh()->summary);
+
+        $alert->update(['experience' => '2']);
+        $this->assertSame('Backend · Pengalaman 2 tahun', $alert->fresh()->summary);
+
+        $this->put(route('alerts.update', $alert), ['keyword' => 'Backend', 'experience' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($alert->fresh()->experience);
+    }
+
+    public function test_an_unknown_experience_is_rejected(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (['9', '-1', '00', 'nol', ['0']] as $value) {
+            $this->actingAs($user)
+                ->post(route('alerts.store'), ['keyword' => 'Backend', 'experience' => $value])
+                ->assertSessionHasErrors('experience');
+        }
 
         $this->assertDatabaseCount('job_alerts', 0);
     }

@@ -94,9 +94,6 @@
                 @if ($search->searchesDescriptions())
                     {{-- Alerts search title and company only; saving here would silently drop the choice. --}}
                     <p class="text-mute">Pencarian di deskripsi tidak bisa disimpan sebagai alert.</p>
-                @elseif (isset($filters['experience']))
-                    {{-- Nor do they know experience yet. --}}
-                    <p class="text-mute">Pilihan pengalaman belum bisa disimpan sebagai alert.</p>
                 @elseif ($search->alertFields() !== [])
                     {{-- Guests are sent to login first and come back to this form afterwards. --}}
                     <a href="{{ route('alerts.create', $search->alertFields()) }}" class="inline-flex min-h-11 items-center font-semibold text-brand underline">Simpan pencarian ini sebagai alert</a>

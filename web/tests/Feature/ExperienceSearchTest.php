@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\JobAlert;
 use App\Models\JobListing;
+use App\Models\Source;
 use App\Models\Tag;
 use App\Queries\JobSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -199,11 +201,20 @@ class ExperienceSearchTest extends TestCase
         $this->get(route('jobs.index', ['experience' => 8]))->assertSee('Hapus filter Pengalaman 8+ tahun');
     }
 
-    public function test_an_experience_search_is_not_offered_as_an_alert(): void
+    #[DataProvider('choices')]
+    public function test_an_alert_for_the_same_choice_matches_the_same_listings(string $years, array $expected): void
     {
-        $this->get(route('jobs.index', ['experience' => 0, 'level' => 'junior']))
-            ->assertDontSee('Simpan pencarian ini sebagai alert')
-            ->assertSee('Pilihan pengalaman belum bisa disimpan sebagai alert');
+        $this->oneForEachKindOfRequirement();
+        // Alerts leave out old listings and sources that forbid email.
+        $source = Source::factory()->create(['allow_email' => true]);
+        JobListing::query()->update(['first_seen_at' => now()->subHour()]);
+        JobListing::query()->each(fn (JobListing $listing) => $listing->sources()->attach($source, [
+            'external_id' => (string) $listing->id, 'url' => 'https://example.com', 'first_seen_at' => now(), 'last_seen_at' => now(),
+        ]));
+
+        $alert = JobAlert::factory()->create(['keyword' => null, 'location' => null, 'level' => null, 'experience' => $years]);
+
+        $this->assertSame($expected, $alert->newMatches()->pluck('title')->sort()->values()->all());
     }
 
     public function test_the_chart_and_groups_do_not_query_per_listing(): void

@@ -2,22 +2,23 @@
 
 namespace App\Models;
 
+use App\Queries\JobSearch;
 use Database\Factories\JobAlertFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
-#[Fillable(['keyword', 'location', 'remote_type', 'level', 'tag_id', 'is_active'])]
+#[Fillable(['keyword', 'location', 'remote_type', 'level', 'experience', 'tag_id', 'is_active'])]
 class JobAlert extends Model
 {
     /** @use HasFactory<JobAlertFactory> */
     use HasFactory;
 
-    public const FILTERS = ['keyword', 'location', 'remote_type', 'level', 'tag_id'];
+    public const FILTERS = ['keyword', 'location', 'remote_type', 'level', 'experience', 'tag_id'];
 
     // Each active alert is a section of the user's daily email.
     public const MAX_PER_USER = 10;
@@ -71,6 +72,7 @@ class JobAlert extends Model
             ->location($this->location)
             ->remoteType($this->remote_type)
             ->level($this->level)
+            ->experience($this->experience)
             ->tagged($this->tag?->slug)
             ->where('job_listings.first_seen_at', '>=', now()->subDays(self::NEW_WITHIN_DAYS))
             // A listing found on several sources is fine if one of them allows email.
@@ -85,7 +87,8 @@ class JobAlert extends Model
 
     /**
      * The same filters as query parameters of the job list, for a
-     * "show matching jobs" link.
+     * "show matching jobs" link. Kept with filled(): a bare array_filter()
+     * also drops "0" years of experience.
      *
      * @return array<string, string>
      */
@@ -96,12 +99,13 @@ class JobAlert extends Model
             'location' => $this->location,
             'remote' => $this->remote_type,
             'level' => $this->level,
+            'experience' => $this->experience,
             'tag' => $this->tag?->slug,
-        ]);
+        ], filled(...));
     }
 
     /**
-     * For example "Backend · Palembang · Remote · Junior · Laravel".
+     * For example "Backend · Palembang · Junior · Pengalaman 0 tahun · Laravel".
      */
     protected function summary(): Attribute
     {
@@ -110,7 +114,8 @@ class JobAlert extends Model
             $this->location,
             JobListing::REMOTE_TYPES[$this->remote_type] ?? null,
             JobListing::LEVELS[$this->level] ?? null,
+            $this->experience === null ? null : JobSearch::experienceLabel($this->experience),
             $this->tag?->name,
-        ])));
+        ], filled(...))));
     }
 }
