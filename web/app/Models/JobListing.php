@@ -274,13 +274,16 @@ class JobListing extends Model
 
     /**
      * For example "Min. 2 thn pengalaman", or null when the listing does
-     * not say. Read by the fetcher from the description.
+     * not say. Read by the fetcher from the title and description.
+     *
+     * Internships are worded differently: many take only current students,
+     * so "open to fresh graduates" could be wrong.
      */
     protected function experienceLabel(): Attribute
     {
         return Attribute::get(fn (): ?string => match (true) {
             $this->min_experience_years === null => null,
-            $this->min_experience_years === 0 => 'Terbuka untuk fresh graduate',
+            $this->min_experience_years === 0 => $this->level === 'intern' ? 'Tanpa syarat pengalaman' : 'Terbuka untuk fresh graduate',
             default => "Min. {$this->min_experience_years} thn pengalaman",
         });
     }

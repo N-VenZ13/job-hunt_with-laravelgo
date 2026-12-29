@@ -16,7 +16,7 @@ var levelPatterns = []struct {
 	{"mid", regexp.MustCompile(`\b(mid|mid[- ]level|intermediate)\b`)},
 	{"senior", regexp.MustCompile(`\b(senior|sr)\b`)},
 	// Managers are never junior, whatever years the text mentions.
-	{"lead", regexp.MustCompile(`\b(lead|principal|staff|head of|architect|manager)\b`)},
+	{"lead", regexp.MustCompile(`\b(lead|leader|principal|staff|head of|architect|manager)\b`)},
 }
 
 // DetectLevel guesses the seniority from the title, falling back to the
