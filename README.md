@@ -16,7 +16,7 @@ Nol Tahun mengumpulkan lowongan IT dari berbagai sumber terbuka secara otomatis,
 |---|---|
 | ![Halaman statistik: skill paling dicari menurut jumlah perusahaan](docs/images/stats.png) | ![Halaman status: kesehatan, keberhasilan, dan durasi setiap sumber](docs/images/source-status.png) |
 
-Data asli dari sumber-sumber di bawah, diambil 23 Desember 2026.
+Data asli dari sumber-sumber di bawah, diambil 29 Desember 2026.
 
 ## Arsitektur
 
@@ -243,6 +243,8 @@ Cara kerja satu putaran:
 **Auto-tagging.** Normalizer mendeteksi teknologi yang disebut di judul dan deskripsi (sekitar 45 tag: bahasa, framework, database, cloud, tool) dengan kamus di `internal/normalize/tags.go`. Saat start, fetcher menyelaraskan tabel `tags` dengan kamus itu, dan setiap kali lowongan disimpan, tag-nya diganti dengan hasil deteksi terbaru. Nama yang juga kata biasa ditangani khusus: "Go" hanya dihitung di konteks teknologi ("Golang", "(Go)", "Go, Python", "Go developer"), "Swift" dan "Rails" harus berhuruf kapital, dan "React Native" tidak ikut dihitung sebagai React. Lowongan yang menyebut lebih dari 15 teknologi dianggap menempelkan daftar (misalnya agensi perekrutan yang menyebut semua keahlian yang mereka layani), jadi hanya judulnya yang dipakai.
 
 **Level dan pengalaman.** Level dibaca dari judul ("Senior", "Junior", "Intern", "Lead", "Manager", ...). Kalau judul tidak menyebutnya, normalizer membaca pengalaman minimal yang diminta deskripsi ("2+ years of experience", "at least 3 years", "minimal 1 tahun", "dua tahun pengalaman"; "fresh graduate" dan "entry level" berarti 0) lalu menentukan level: 0–2 tahun junior, 3–4 mid, 5+ senior. Hanya kalimat yang berbentuk syarat yang dihitung, jadi "berdiri sejak 10 tahun" atau "kontrak 2 tahun" diabaikan. Angkanya disimpan di `min_experience_years` dan tampil sebagai label ("Min. 2 thn pengalaman"). Tidak seperti judul dan deskripsi yang dipertahankan sesuai penyimpanan pertama, level, pengalaman, dan tag dihitung ulang setiap kali lowongan disimpan, sehingga perbaikan aturan ikut memperbaiki lowongan lama.
+
+**Lokasi.** Teks lokasi dirapikan tanpa membuang nama tempat: "Jakarta, Jakarta, Indonesia" menjadi "Jakarta, Indonesia", dan "Kecamatan Setiabudi, Daerah Khusus Ibukota Jakarta" menjadi "Setiabudi, Jakarta". Lokasi mengikuti penyimpanan pertama, karena posisi yang sama di beberapa kantor akan berganti-ganti lokasi setiap fetch. Supaya aturan baru tetap sampai ke lowongan lama, fetcher menerapkannya ke semua lokasi tersimpan saat start; menjalankannya berulang kali tidak mengubah apa-apa lagi.
 
 Setiap kegagalan dicatat dengan jenisnya di `fetch_logs.error_kind` (`timeout`, `unreachable`, `rate_limited`, `server_error`, `http_error`, `bad_response`, `no_listings`, `save_failed`, `cancelled`, `internal`). Adapter membungkus status HTTP sebagai `source.StatusError` dan data yang tidak bisa dibaca sebagai `source.ErrBadResponse`, lalu runner menentukan jenisnya dengan `errors.Is`/`errors.As`.
 

@@ -18,7 +18,7 @@ type Job struct {
 	// job_listings
 	Title       string
 	Company     string
-	Location    string // raw text, empty when the source gave none
+	Location    string // tidied text, empty when the source gave none
 	City        string
 	CountryCode string
 	RemoteType  string // remote, hybrid, onsite, unknown
@@ -69,6 +69,7 @@ func Normalize(r source.RawJob) (Job, error) {
 
 	j.City, j.CountryCode = ParseLocation(j.Location)
 	j.RemoteType = RemoteType(r.Remote, j.Title, j.Location)
+	j.Location = TidyLocation(j.Location) // last: it drops "(Hybrid)"
 	j.Salary, _ = ParseSalary(r.Salary)
 	j.Description = HTMLToText(r.DescriptionHTML)
 

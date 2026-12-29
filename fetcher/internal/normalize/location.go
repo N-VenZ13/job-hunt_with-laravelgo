@@ -112,6 +112,53 @@ func ParseLocation(location string) (city, country string) {
 }
 
 var (
+	// The province's official name, spelled out by SmartRecruiters.
+	jakartaProvince = regexp.MustCompile(`(?i)\b(daerah khusus (ibukota )?|dki )jakarta\b`)
+	districtPrefix  = regexp.MustCompile(`(?i)^kecamatan `)
+	// Adapters add this so RemoteType can see it; the website shows the work
+	// type on its own.
+	hybridSuffix = regexp.MustCompile(`(?i)\s*\(hybrid\)$`)
+)
+
+// TidyLocation shortens the location text for display without losing a place:
+// "Jakarta, Jakarta, Indonesia" becomes "Jakarta, Indonesia". Offices are
+// separated by ";" and handled one by one.
+//
+// Tidying a tidy text changes nothing, so it is safe to run again on what is
+// already saved (see store.TidyLocations).
+func TidyLocation(location string) string {
+	location = hybridSuffix.ReplaceAllString(location, "")
+	location = jakartaProvince.ReplaceAllString(location, "Jakarta")
+
+	var offices []string
+	for office := range strings.SplitSeq(location, ";") {
+		var parts []string
+		for part := range strings.SplitSeq(office, ",") {
+			part = districtPrefix.ReplaceAllString(strings.TrimSpace(part), "")
+			if part != "" && !alreadyNamed(parts, part) {
+				parts = append(parts, part)
+			}
+		}
+		if office = strings.Join(parts, ", "); office != "" && !slices.Contains(offices, office) {
+			offices = append(offices, office)
+		}
+	}
+	return strings.Join(offices, "; ")
+}
+
+// alreadyNamed reports whether an earlier part is the same, or is a district
+// that carries the city's name ("Central Jakarta, Jakarta"). The second rule
+// is for known cities only: "South Africa, Africa" names two places.
+func alreadyNamed(parts []string, part string) bool {
+	part = strings.ToLower(part)
+	_, isCity := cities[part]
+	return slices.ContainsFunc(parts, func(earlier string) bool {
+		earlier = strings.ToLower(earlier)
+		return earlier == part || isCity && strings.Contains(" "+earlier+" ", " "+part+" ")
+	})
+}
+
+var (
 	hybridWord = regexp.MustCompile(`\bhybrid\b`)
 	remoteWord = regexp.MustCompile(`\b(remote|work from home|wfh|anywhere)\b`)
 	onsiteWord = regexp.MustCompile(`\b(on[- ]?site|in[- ]office|wfo)\b`)

@@ -441,6 +441,39 @@ func TestActiveSources(t *testing.T) {
 	}
 }
 
+func TestTidyLocationsFixesWhatWasSavedBefore(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	var jobs []normalize.Job
+	for title, location := range map[string]string{
+		"One": "Jakarta, Jakarta, Indonesia", "Two": "Jakarta, Jakarta, Indonesia",
+		"Tidy": "Palembang, Indonesia", "Only Hybrid": "(Hybrid)", "Silent": "",
+	} {
+		j := job(title, title, "Acme")
+		j.Location = location
+		jobs = append(jobs, j)
+	}
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(1), jobs); err != nil {
+		t.Fatal(err)
+	}
+
+	// The second run has nothing left to do.
+	for _, want := range []int{3, 0} {
+		if got, err := f.store.TidyLocations(ctx); err != nil || got != want {
+			t.Fatalf("changed %d listings (err %v), want %d", got, err, want)
+		}
+	}
+	for location, want := range map[string]int{"Jakarta, Indonesia": 2, "Palembang, Indonesia": 1} {
+		if got := f.count(t, `SELECT count(*) FROM job_listings WHERE location = $1`, location); got != want {
+			t.Errorf("%d listings in %q, want %d", got, location, want)
+		}
+	}
+	if got := f.count(t, `SELECT count(*) FROM job_listings WHERE location IS NULL`); got != 2 {
+		t.Errorf("%d listings without a location, want 2: never an empty text", got)
+	}
+}
+
 func TestSaveFetchRecomputesDerivedFields(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
