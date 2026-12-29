@@ -23,7 +23,7 @@ type Job struct {
 	CountryCode string
 	RemoteType  string // remote, hybrid, onsite, unknown
 	Level       string // intern, junior, mid, senior, lead, unknown
-	// Minimum years of experience asked for; nil when the text does not say.
+	// Minimum years of experience asked for; nil when the listing does not say.
 	MinExperienceYears *int
 	Salary             Salary
 	Description        string // plain text
@@ -74,9 +74,15 @@ func Normalize(r source.RawJob) (Job, error) {
 	j.Description = HTMLToText(r.DescriptionHTML)
 
 	// The title decides the level when it names one ("Senior ..."); only
-	// otherwise do the years asked for in the description decide.
+	// otherwise do the years asked for in the text decide. The title goes
+	// first there too, and on its own: read as one text, "Engineer 2"
+	// followed by "Years of experience" would ask for two years.
 	j.Level = DetectLevel(j.Title, r.JobType)
-	if years, ok := DetectExperience(j.Description); ok {
+	years, ok := DetectExperience(j.Title)
+	if !ok {
+		years, ok = DetectExperience(j.Description)
+	}
+	if ok {
 		j.MinExperienceYears = &years
 		if j.Level == "unknown" {
 			j.Level = LevelFromExperience(years)
@@ -87,6 +93,12 @@ func Normalize(r source.RawJob) (Job, error) {
 	// A level chosen by a person is the exception and wins.
 	if label := DetectLevel(r.Level, ""); j.Level == "unknown" || (r.Curated && label != "unknown") {
 		j.Level = label
+	}
+	// Internships are where experience starts, so one that names no
+	// requirement asks for none. For any other level silence stays unknown.
+	if j.Level == "intern" && j.MinExperienceYears == nil {
+		none := 0
+		j.MinExperienceYears = &none
 	}
 	j.DedupHash = DedupHash(j.Title, j.Company)
 	j.Tags = DetectTags(j.Title, j.Description)

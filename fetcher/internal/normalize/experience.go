@@ -26,25 +26,27 @@ const yearsRange = number + `\s*\+?\s*(?:(?:-|–|—|to|sampai|hingga)\s*\d{1,2
 var experiencePatterns = []*regexp.Regexp{
 	// "5+ years of backend engineering", "4+ years in a technical role", "2 years experience"
 	regexp.MustCompile(`(?i)\b` + yearsRange + `(?:years?|yrs?)['’]?\s+(?:of|in|experience)\b`),
-	// "at least 3 years", "minimum 5 years", "minimal 1 tahun"
-	regexp.MustCompile(`(?i)\b(?:at\s+least|minimum|min\.|minimal)\s+` + yearsRange + `(?:years?|yrs?|tahun)\b`),
+	// "at least 3 years", "minimum 5 years", "minimal 1 tahun",
+	// "minimum experience 1 year"
+	regexp.MustCompile(`(?i)\b(?:at\s+least|minimum|min\.|minimal)\s+(?:experience\s+(?:of\s+)?)?` + yearsRange + `(?:years?|yrs?|tahun)\b`),
 	// "pengalaman minimal 3-5 tahun", "pengalaman 2 tahun"
 	regexp.MustCompile(`(?i)\bpengalaman\b[^.\n]{0,30}?\b` + yearsRange + `tahun\b`),
 	// "2 tahun pengalaman"
 	regexp.MustCompile(`(?i)\b` + yearsRange + `tahun\s+pengalaman\b`),
 }
 
-// Phrases that mean no prior experience is needed.
+// Phrases that mean no prior experience is needed. "Freshgraduate" is a
+// common spelling in Indonesian titles.
 var noExperience = regexp.MustCompile(
-	`(?i)\b(?:recent|fresh)\s+grad(?:uate)?s?\b|\bentry[\s-]level\b|\bno\s+(?:prior\s+)?experience\s+(?:is\s+)?required\b|\blulusan\s+baru\b`)
+	`(?i)\b(?:recent\s+|fresh[\s-]?)grad(?:uate)?s?\b|\bentry[\s-]level\b|\bno\s+(?:prior\s+)?experience\s+(?:is\s+)?required\b|\blulusan\s+baru\b`)
 
 // Anything above this is a misread ("2026 years"), not a requirement.
 const maxExperienceYears = 30
 
-// DetectExperience returns the minimum years of experience a description
-// asks for. When it states several, the first one counts: it is nearly
-// always the main requirement ("8+ years ..., with 3+ years managing").
-// ok is false when the text does not say.
+// DetectExperience returns the minimum years of experience a title or
+// description asks for. When it states several, the first one counts: it is
+// nearly always the main requirement ("8+ years ..., with 3+ years
+// managing"). ok is false when the text does not say.
 func DetectExperience(description string) (years int, ok bool) {
 	first := -1
 	for _, re := range experiencePatterns {

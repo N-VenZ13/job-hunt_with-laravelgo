@@ -116,7 +116,7 @@ func TestNormalizeLevelFromExperience(t *testing.T) {
 		t.Helper()
 		j, err := Normalize(source.RawJob{
 			ExternalID: "1", URL: "https://example.com/1", Title: title, Company: "Acme",
-			DescriptionHTML: "<ul><li>" + description + "</li></ul>",
+			DescriptionHTML: "<p>" + description + "</p>",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -141,13 +141,37 @@ func TestNormalizeLevelFromExperience(t *testing.T) {
 		// The title wins, but the years are still kept for display.
 		{"Senior Security Engineer", "with at least 3 years focused on cloud security", "senior", "3"},
 		{"Software Engineer Intern", "Fresh graduates welcome", "intern", "0"},
-		// Nothing said anywhere.
+		// The title can name the experience too, and then it decides.
+		{"iOS Engineer - Freshgraduate", "Graduated with minimal GPA 3", "junior", "0"},
+		{"Fresh Graduate Engineer", "At least 2 years of experience", "junior", "0"},
+		// An internship that asks for nothing is open to beginners.
+		{"Engineering Intern (January Intake)", "Build payment services.", "intern", "0"},
+		{"Data Intern", "At least 1 year of experience with SQL", "intern", "1"},
+		// Nothing said anywhere, also when title and text look like a number of years together.
 		{"Software Engineer", "Build payment services.", "unknown", "none"},
+		{"Junior Developer", "Build payment services.", "junior", "none"},
+		{"Software Engineer 2", "Years of experience do not matter", "unknown", "none"},
 	}
 	for _, tt := range tests {
 		j := job(tt.title, tt.description)
 		if j.Level != tt.wantLevel || years(j) != tt.wantYears {
 			t.Errorf("%q: level %q, years %s; want %q, %s", tt.title, j.Level, years(j), tt.wantLevel, tt.wantYears)
+		}
+	}
+}
+
+func TestNormalizeKnowsAnInternshipBySourceToo(t *testing.T) {
+	for name, raw := range map[string]source.RawJob{
+		"job type": {JobType: "Internship"},
+		"label":    {Level: "Internship"},
+	} {
+		raw.ExternalID, raw.URL, raw.Title, raw.Company = "1", "https://example.com/1", "Data Analyst", "Acme"
+		j, err := Normalize(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j.Level != "intern" || j.MinExperienceYears == nil || *j.MinExperienceYears != 0 {
+			t.Errorf("%s: level %q, years %v; want an internship that asks for none", name, j.Level, j.MinExperienceYears)
 		}
 	}
 }

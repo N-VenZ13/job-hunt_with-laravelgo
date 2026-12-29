@@ -14,6 +14,8 @@ func TestDetectLevel(t *testing.T) {
 		{"Jr. Frontend Engineer", "", "junior"},
 		{"Entry-Level Data Analyst", "", "junior"},
 		{"Fresh Graduate Programmer", "", "junior"},
+		{"Quality Assurance Team Leader", "", "lead"},
+		{"Developer, Leadership Tools", "", "unknown"},
 		{"Software Engineering Intern", "", "intern"},
 		{"Werkstudent Softwareentwicklung (m/w/d)", "", "intern"},
 		{"Magang Web Developer", "", "intern"},
