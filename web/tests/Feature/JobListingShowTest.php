@@ -195,4 +195,53 @@ class JobListingShowTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Lamar di Ajaib'));
         $this->assertSame(1, substr_count($html, 'Lamar di Himalayas'));
     }
+
+    public function test_the_apply_link_opens_the_posting_the_fetcher_put_first(): void
+    {
+        $listing = JobListing::factory()->create();
+        $source = Source::factory()->create(['name' => 'Acme', 'last_fetched_at' => now()]);
+        $this->attachPosting($listing, $source, 'singapore', ['position' => 1, 'first_seen_at' => now()->subMonth()]);
+        $this->attachPosting($listing, $source, 'jakarta', ['position' => 0]);
+
+        foreach ([route('jobs.show', $listing), route('jobs.index', ['experience' => 'unknown'])] as $page) {
+            $this->get($page)
+                ->assertSee('https://example.com/jakarta')
+                ->assertDontSee('https://example.com/singapore');
+        }
+    }
+
+    public function test_a_posting_that_is_gone_is_not_linked(): void
+    {
+        $listing = JobListing::factory()->create();
+        $source = Source::factory()->create(['last_fetched_at' => now()]);
+        $this->attachPosting($listing, $source, 'gone', ['position' => 0, 'last_seen_at' => now()->subHours(6)]);
+        $this->attachPosting($listing, $source, 'open', ['position' => 1]);
+        $dropped = Source::factory()->create(['name' => 'Dropped It', 'last_fetched_at' => now()]);
+        $this->attachPosting($listing, $dropped, 'dropped', ['last_seen_at' => now()->subHours(6)]);
+
+        $this->get(route('jobs.show', $listing))
+            ->assertSee('https://example.com/open')
+            ->assertDontSee('https://example.com/gone')
+            ->assertDontSee('Dropped It');
+    }
+
+    public function test_a_closed_listing_still_names_its_source(): void
+    {
+        $listing = JobListing::factory()->closed()->create();
+        $source = Source::factory()->create(['name' => 'Acme Careers', 'last_fetched_at' => now()]);
+        $this->attachPosting($listing, $source, 'gone', ['last_seen_at' => now()->subDay()]);
+
+        $this->assertSame(['Acme Careers'], $listing->distinctSources()->pluck('name')->all());
+    }
+
+    private function attachPosting(JobListing $listing, Source $source, string $id, array $pivot = []): void
+    {
+        $listing->sources()->attach($source, [
+            'external_id' => $id,
+            'url' => "https://example.com/{$id}",
+            'first_seen_at' => now(),
+            'last_seen_at' => now(),
+            ...$pivot,
+        ]);
+    }
 }

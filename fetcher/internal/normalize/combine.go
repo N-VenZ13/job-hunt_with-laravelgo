@@ -14,18 +14,9 @@ const maxLocationLength = 255
 // that names every office. Companies open a role in several offices and send
 // one posting for each; Workable even repeats the same id per office.
 //
-// The posting for Indonesia decides everything else, because that is the one
-// our visitors apply to. Without one the lowest id decides, so the result
-// never depends on the order in which a source happens to send them.
+// Everything else comes from the main posting, see MainFirst.
 func Combine(postings []Job) Job {
-	sorted := slices.Clone(postings)
-	slices.SortStableFunc(sorted, func(a, b Job) int {
-		return cmp.Or(
-			cmp.Compare(postingRank(a), postingRank(b)),
-			cmp.Compare(a.ExternalID, b.ExternalID),
-			cmp.Compare(a.Location, b.Location),
-		)
-	})
+	sorted := MainFirst(postings)
 
 	var offices []string
 	for _, p := range sorted {
@@ -55,6 +46,22 @@ func Combine(postings []Job) Job {
 	}
 	j.Location = strings.Join(offices, "; ")
 	return j
+}
+
+// MainFirst sorts the postings of one vacancy. The one for Indonesia goes
+// first, because that is the one our visitors apply to. Otherwise the lowest
+// id does, so the result never depends on the order in which a source
+// happens to send them.
+func MainFirst(postings []Job) []Job {
+	sorted := slices.Clone(postings)
+	slices.SortStableFunc(sorted, func(a, b Job) int {
+		return cmp.Or(
+			cmp.Compare(postingRank(a), postingRank(b)),
+			cmp.Compare(a.ExternalID, b.ExternalID),
+			cmp.Compare(a.Location, b.Location),
+		)
+	})
+	return sorted
 }
 
 const (

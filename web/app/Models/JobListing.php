@@ -67,7 +67,8 @@ class JobListing extends Model
     public function sources(): BelongsToMany
     {
         return $this->belongsToMany(Source::class, 'job_listing_sources')
-            ->withPivot('external_id', 'url')
+            ->withPivot('external_id', 'url', 'last_seen_at')
+            ->orderBy('job_listing_sources.position')
             ->orderBy('job_listing_sources.first_seen_at');
     }
 
@@ -145,13 +146,21 @@ class JobListing extends Model
     /**
      * One entry per source, for links. A company board can post the same role
      * once per office; those postings merge into one listing (same dedup
-     * hash) and should still show a single "via ..." link.
+     * hash) and should still show a single "via ..." link, to the posting the
+     * fetcher put first.
+     *
+     * Postings missing from the latest fetch are gone, so their link would be
+     * dead. On a closed listing all of them are, and the source must still be
+     * named.
      *
      * @return Collection<int, Source>
      */
     public function distinctSources(): Collection
     {
-        return $this->sources->unique('id')->values();
+        $live = $this->sources->filter(fn (Source $source): bool => $source->last_fetched_at === null
+            || $source->last_fetched_at->lte($source->pivot->last_seen_at));
+
+        return ($live->isEmpty() ? $this->sources : $live)->unique('id')->values();
     }
 
     #[Scope]
