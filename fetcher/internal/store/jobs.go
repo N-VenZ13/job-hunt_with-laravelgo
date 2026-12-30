@@ -146,13 +146,14 @@ func (s *Store) TidyLocations(ctx context.Context) (int, error) {
 // which listing it belongs to, in case the title changed at the source.
 const upsertListingSource = `
 INSERT INTO job_listing_sources (
-	job_listing_id, source_id, external_id, url, raw,
+	job_listing_id, source_id, external_id, url, raw, position,
 	first_seen_at, last_seen_at, created_at, updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $6, now(), now())
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, now(), now())
 ON CONFLICT (source_id, external_id) DO UPDATE SET
 	job_listing_id = EXCLUDED.job_listing_id,
 	url            = EXCLUDED.url,
 	raw            = EXCLUDED.raw,
+	position       = EXCLUDED.position,
 	last_seen_at   = EXCLUDED.last_seen_at,
 	updated_at     = now()`
 
@@ -221,12 +222,18 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 			return SaveResult{}, fmt.Errorf("upsert listing %q (external id %s): %w", j.Title, j.ExternalID, err)
 		}
 
-		for _, p := range postings {
+		// Workable repeats an id per office; the first one is the main one.
+		linked := map[string]bool{}
+		for _, p := range normalize.MainFirst(postings) {
+			if linked[p.ExternalID] {
+				continue
+			}
 			if _, err := tx.Exec(ctx, upsertListingSource,
-				listingID, sourceID, p.ExternalID, p.URL, rawJSON(p.Raw), startedAt,
+				listingID, sourceID, p.ExternalID, p.URL, rawJSON(p.Raw), len(linked), startedAt,
 			); err != nil {
 				return SaveResult{}, fmt.Errorf("upsert listing source (external id %s): %w", p.ExternalID, err)
 			}
+			linked[p.ExternalID] = true
 		}
 
 		if !inserted {

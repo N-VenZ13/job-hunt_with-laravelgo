@@ -261,6 +261,7 @@ func TestSaveFetchMergesTheOfficesOfOneVacancy(t *testing.T) {
 	postings := []normalize.Job{
 		office("1", "Singapore"), job("9", "Data Engineer", "Acme"), office("1", "Jakarta, Indonesia"), office("2", "Vietnam"),
 	}
+	postings[2].Raw = json.RawMessage(`{"office":"main"}`)
 
 	for hour, want := range []SaveResult{{Created: 2}, {Updated: 2}} {
 		got, err := f.store.SaveFetch(ctx, f.srcA, at(hour+1), postings)
@@ -273,9 +274,26 @@ func TestSaveFetchMergesTheOfficesOfOneVacancy(t *testing.T) {
 		if n := f.count(t, `SELECT count(*) FROM job_listings WHERE location = 'Jakarta, Indonesia; Singapore; Vietnam' AND city = 'Jakarta'`); n != 1 {
 			t.Errorf("fetch %d: the listing should name all three offices", hour+1)
 		}
+		// The website links to position 0.
+		for id, position := range map[string]int{"1": 0, "2": 1, "9": 0} {
+			if n := f.count(t, `SELECT count(*) FROM job_listing_sources WHERE external_id = $1 AND position = $2`, id, position); n != 1 {
+				t.Errorf("fetch %d: posting %s should have position %d", hour+1, id, position)
+			}
+		}
 		slices.Reverse(postings)
 	}
-	if n := f.count(t, `SELECT count(*) FROM job_listing_sources WHERE last_seen_at = $1`, at(2)); n != 3 {
+	if n := f.count(t, `SELECT count(*) FROM job_listing_sources WHERE external_id = '1' AND raw->>'office' = 'main'`); n != 1 {
+		t.Error("the raw data should be that of the main posting")
+	}
+
+	// A new office in Indonesia takes over the first place.
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(3), []normalize.Job{office("1", "Singapore"), office("2", "Bandung, Indonesia"), job("9", "Data Engineer", "Acme")}); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, `SELECT count(*) FROM job_listing_sources WHERE (external_id, position) IN (('2', 0), ('1', 1))`); n != 2 {
+		t.Error("positions should follow the latest fetch")
+	}
+	if n := f.count(t, `SELECT count(*) FROM job_listing_sources WHERE last_seen_at = $1`, at(3)); n != 3 {
 		t.Errorf("%d postings linked, want 3", n)
 	}
 }
