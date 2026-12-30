@@ -35,40 +35,6 @@ func TestOpenManualListingsSkipsExpiredOnes(t *testing.T) {
 	}
 }
 
-func TestSaveFetchFollowsEditsOfCuratedListings(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-
-	first := job("1", "web developer", "Contoh Digital")
-	first.Curated = true
-	edited := first
-	edited.Title, edited.Description, edited.City, edited.RemoteType = "Web Developer", "Fixed text.", "Palembang", "onsite"
-	edited.Salary = normalize.Salary{}
-
-	for hour, j := range []normalize.Job{first, edited} {
-		if _, err := f.store.SaveFetch(ctx, f.srcA, at(hour+1), []normalize.Job{j}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if n := f.count(t, `SELECT count(*) FROM job_listings WHERE title = 'Web Developer' AND description = 'Fixed text.'
-		AND city = 'Palembang' AND remote_type = 'onsite' AND salary_min IS NULL AND salary_period IS NULL`); n != 1 {
-		t.Error("the edited text should replace the saved one")
-	}
-
-	// Once another source has the same vacancy, the saved text stays.
-	if _, err := f.store.SaveFetch(ctx, f.srcB, at(3), []normalize.Job{job("b", "Web Developer", "Contoh Digital")}); err != nil {
-		t.Fatal(err)
-	}
-	again := edited
-	again.Description = "Edited again."
-	if _, err := f.store.SaveFetch(ctx, f.srcA, at(4), []normalize.Job{again}); err != nil {
-		t.Fatal(err)
-	}
-	if n := f.count(t, `SELECT count(*) FROM job_listings WHERE description = 'Fixed text.'`); n != 1 {
-		t.Error("a listing shared with another source should keep its text")
-	}
-}
-
 // The last manual listing expired: an empty batch is what closes it.
 func TestSaveFetchOfAnEmptyBatchClosesTheRest(t *testing.T) {
 	f := setup(t)

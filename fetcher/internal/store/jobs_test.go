@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -182,22 +183,100 @@ func TestSaveFetchDedupAcrossSources(t *testing.T) {
 	}
 }
 
-func TestSaveFetchKeepsFirstSeenContent(t *testing.T) {
+func TestSaveFetchFollowsEditsAtTheSource(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 
-	first := job("1", "Backend Developer", "Acme")
-	if _, err := f.store.SaveFetch(ctx, f.srcA, at(1), []normalize.Job{first}); err != nil {
-		t.Fatal(err)
+	first := job("1", "web developer", "Acme")
+	posted := at(0)
+	first.PostedAt = &posted
+	first.Location, first.City, first.CountryCode = "Singapore", "Singapore", "SG"
+	edited := first
+	edited.Title, edited.Description, edited.RemoteType = "Web Developer", "Fixed text.", "onsite"
+	edited.Location, edited.City, edited.CountryCode = "Palembang, Indonesia", "Palembang", "ID"
+	edited.Salary = normalize.Salary{}
+	refreshed := at(2)
+	edited.PostedAt = &refreshed
+
+	for hour, j := range []normalize.Job{first, edited} {
+		if _, err := f.store.SaveFetch(ctx, f.srcA, at(hour+1), []normalize.Job{j}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	changed := first
-	changed.Description = "Completely different text"
-	if _, err := f.store.SaveFetch(ctx, f.srcA, at(2), []normalize.Job{changed}); err != nil {
-		t.Fatal(err)
+	if n := f.count(t, `SELECT count(*) FROM job_listings WHERE title = 'Web Developer' AND description = 'Fixed text.'
+		AND location = 'Palembang, Indonesia' AND city = 'Palembang' AND country_code = 'ID' AND remote_type = 'onsite'
+		AND salary_min IS NULL AND salary_period IS NULL`); n != 1 {
+		t.Error("the edited text should replace the saved one")
+	}
+	if n := f.count(t, `SELECT count(*) FROM job_listings WHERE posted_at = $1`, posted); n != 1 {
+		t.Error("the first publication date should stay")
+	}
+}
+
+// Two sources with their own wording would take turns on every fetch.
+func TestSaveFetchKeepsTheTextWhileTwoSourcesListIt(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	save := func(source int64, hour int, description string) {
+		t.Helper()
+		j := job("1", "Web Developer", "Acme")
+		j.Description = description
+		if _, err := f.store.SaveFetch(ctx, source, at(hour), []normalize.Job{j}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(description string) {
+		t.Helper()
+		if n := f.count(t, `SELECT count(*) FROM job_listings WHERE description = $1`, description); n != 1 {
+			t.Errorf("want the text %q", description)
+		}
 	}
 
-	if n := f.count(t, `SELECT count(*) FROM job_listings WHERE description = 'Build APIs.'`); n != 1 {
-		t.Errorf("first-seen description should be kept")
+	save(f.srcA, 1, "From A")
+	save(f.srcB, 2, "From B")
+	want("From A")
+	save(f.srcA, 3, "Edited by A")
+	want("From A")
+
+	// A drops the vacancy, so B is the only one left to follow.
+	if _, err := f.store.SaveFetch(ctx, f.srcA, at(4), nil); err != nil {
+		t.Fatal(err)
+	}
+	save(f.srcB, 5, "Edited by B")
+	want("Edited by B")
+}
+
+func TestSaveFetchMergesTheOfficesOfOneVacancy(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	office := func(id, location string) normalize.Job {
+		j := job(id, "Backend Developer", "Acme")
+		j.Location = location
+		j.City, j.CountryCode = normalize.ParseLocation(location)
+		return j
+	}
+	// Posting 1 comes once per office with the same id, posting 2 has its own.
+	postings := []normalize.Job{
+		office("1", "Singapore"), job("9", "Data Engineer", "Acme"), office("1", "Jakarta, Indonesia"), office("2", "Vietnam"),
+	}
+
+	for hour, want := range []SaveResult{{Created: 2}, {Updated: 2}} {
+		got, err := f.store.SaveFetch(ctx, f.srcA, at(hour+1), postings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("fetch %d: %+v, want %+v (vacancies, not postings)", hour+1, got, want)
+		}
+		if n := f.count(t, `SELECT count(*) FROM job_listings WHERE location = 'Jakarta, Indonesia; Singapore; Vietnam' AND city = 'Jakarta'`); n != 1 {
+			t.Errorf("fetch %d: the listing should name all three offices", hour+1)
+		}
+		slices.Reverse(postings)
+	}
+	if n := f.count(t, `SELECT count(*) FROM job_listing_sources WHERE last_seen_at = $1`, at(2)); n != 3 {
+		t.Errorf("%d postings linked, want 3", n)
 	}
 }
 
@@ -513,8 +592,7 @@ func TestSaveFetchRecomputesDerivedFields(t *testing.T) {
 	if level != "lead" || y != "7" {
 		t.Errorf("derived fields not recomputed: %s, %s", level, y)
 	}
-	// ...while the text from the source stays as first seen.
-	if description != "First text" {
-		t.Errorf("description = %q, want the first-seen text", description)
+	if description != "Third text" {
+		t.Errorf("description = %q, want the text the fields were read from", description)
 	}
 }

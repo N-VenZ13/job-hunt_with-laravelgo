@@ -63,8 +63,8 @@ type SaveResult struct {
 	Closed  int // listings no source lists anymore
 }
 
-// The first source to report a listing decides its content; later sightings
-// only move last_seen_at forward and reopen it if it had been closed.
+// A later sighting moves last_seen_at forward and reopens the listing if it
+// had been closed. Its text is up to updateListingText.
 // (xmax = 0) is true only for a freshly inserted row, which tells us whether
 // ON CONFLICT took the insert or the update path.
 const upsertListing = `
@@ -79,32 +79,37 @@ INSERT INTO job_listings (
 ON CONFLICT (dedup_hash) DO UPDATE SET
 	last_seen_at = GREATEST(job_listings.last_seen_at, EXCLUDED.last_seen_at),
 	closed_at    = NULL,
-	-- The source's own text stays as first seen, but what the normalizer
-	-- derives from it is recomputed on every save (like the tags), so a
-	-- fixed or improved rule also corrects listings saved before.
+	-- Recomputed on every save (like the tags), so a fixed or improved rule
+	-- also corrects listings saved before.
 	level                = EXCLUDED.level,
 	min_experience_years = EXCLUDED.min_experience_years,
 	updated_at   = now()
 RETURNING id, (xmax = 0) AS inserted`
 
-// An admin who corrects a typo expects the website to follow, so a curated
-// listing does take over the new text. Not when another source carries the
-// same vacancy: then the first one keeps deciding, as everywhere else.
-const updateCuratedListing = `
+// Companies edit their postings, and an applicant should not read yesterday's
+// requirements, so the saved text follows the source. Not while another
+// source carries the same vacancy: the two would overwrite each other on
+// every fetch, so then the text stays as it is.
+//
+// posted_at is left alone. Some sources refresh it all the time, which would
+// make old listings look new.
+const updateListingText = `
 UPDATE job_listings jl SET
 	title = $3, company = $4, location = $5, city = $6, country_code = $7, remote_type = $8,
 	salary_min = $9, salary_max = $10, salary_currency = $11, salary_period = $12, description = $13
 WHERE jl.id = $1
   AND NOT EXISTS (
-	SELECT 1 FROM job_listing_sources s
+	SELECT 1
+	FROM job_listing_sources s
+	JOIN sources src ON src.id = s.source_id
 	WHERE s.job_listing_id = jl.id AND s.source_id <> $2
+	  AND (src.last_fetched_at IS NULL OR s.last_seen_at >= src.last_fetched_at)
   )`
 
 // TidyLocations applies the current rules of normalize.TidyLocation to the
-// listings already saved, and returns how many changed. A listing keeps the
-// location it was first saved with, because the same vacancy posted for
-// several offices would otherwise change on every fetch. So a new rule never
-// reaches old listings through SaveFetch.
+// listings already saved, and returns how many changed. SaveFetch only
+// reaches the listings a source still sends, not the closed ones that people
+// may have in their application tracker.
 func (s *Store) TidyLocations(ctx context.Context) (int, error) {
 	rows, err := s.pool.Query(ctx, `SELECT DISTINCT location FROM job_listings WHERE location IS NOT NULL`)
 	if err != nil {
@@ -171,7 +176,8 @@ WHERE jl.closed_at IS NULL
 	  AND (src.last_fetched_at IS NULL OR s.last_seen_at >= src.last_fetched_at)
   )`
 
-// SaveFetch stores the result of one successful fetch of one source.
+// SaveFetch stores the result of one successful fetch of one source. Jobs
+// with the same dedup hash become one listing (see normalize.Combine).
 // Everything happens in a single transaction: either the whole batch is
 // saved, or nothing is, and last_fetched_at is left untouched.
 //
@@ -194,7 +200,15 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 	sorted := slices.Clone(jobs)
 	slices.SortFunc(sorted, func(a, b normalize.Job) int { return strings.Compare(a.DedupHash, b.DedupHash) })
 
-	for _, j := range sorted {
+	for len(sorted) > 0 {
+		n := 1
+		for n < len(sorted) && sorted[n].DedupHash == sorted[0].DedupHash {
+			n++
+		}
+		postings := sorted[:n]
+		sorted = sorted[n:]
+		j := normalize.Combine(postings)
+
 		var listingID int64
 		var inserted bool
 		err := tx.QueryRow(ctx, upsertListing,
@@ -207,18 +221,20 @@ func (s *Store) SaveFetch(ctx context.Context, sourceID int64, startedAt time.Ti
 			return SaveResult{}, fmt.Errorf("upsert listing %q (external id %s): %w", j.Title, j.ExternalID, err)
 		}
 
-		if _, err := tx.Exec(ctx, upsertListingSource,
-			listingID, sourceID, j.ExternalID, j.URL, rawJSON(j.Raw), startedAt,
-		); err != nil {
-			return SaveResult{}, fmt.Errorf("upsert listing source (external id %s): %w", j.ExternalID, err)
+		for _, p := range postings {
+			if _, err := tx.Exec(ctx, upsertListingSource,
+				listingID, sourceID, p.ExternalID, p.URL, rawJSON(p.Raw), startedAt,
+			); err != nil {
+				return SaveResult{}, fmt.Errorf("upsert listing source (external id %s): %w", p.ExternalID, err)
+			}
 		}
 
-		if j.Curated && !inserted {
-			if _, err := tx.Exec(ctx, updateCuratedListing, listingID, sourceID,
+		if !inserted {
+			if _, err := tx.Exec(ctx, updateListingText, listingID, sourceID,
 				j.Title, j.Company, nullIfEmpty(j.Location), nullIfEmpty(j.City), nullIfEmpty(j.CountryCode), j.RemoteType,
 				j.Salary.Min, j.Salary.Max, nullIfEmpty(j.Salary.Currency), nullIfEmpty(j.Salary.Period), nullIfEmpty(j.Description),
 			); err != nil {
-				return SaveResult{}, fmt.Errorf("update curated listing (external id %s): %w", j.ExternalID, err)
+				return SaveResult{}, fmt.Errorf("update listing text (external id %s): %w", j.ExternalID, err)
 			}
 		}
 

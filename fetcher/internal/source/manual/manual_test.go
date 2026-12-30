@@ -75,8 +75,8 @@ func TestFetchedListingNormalizesAsExpected(t *testing.T) {
 	if j.PostedAt == nil || !j.PostedAt.Equal(created) {
 		t.Errorf("PostedAt = %v, want %v", j.PostedAt, created)
 	}
-	if !j.Curated || !json.Valid(j.Raw) {
-		t.Errorf("Curated = %v, Raw = %s", j.Curated, j.Raw)
+	if !json.Valid(j.Raw) {
+		t.Errorf("Raw = %s", j.Raw)
 	}
 }
 
