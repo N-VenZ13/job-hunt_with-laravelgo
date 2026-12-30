@@ -47,8 +47,7 @@ type RawJob struct {
 	PostedAt        *time.Time // nil when missing or unparseable
 
 	// Curated marks a listing typed in by a person on our own website. Its
-	// Level is a decision rather than a guess, and later edits to its text
-	// replace what was saved before.
+	// Level is a decision rather than a guess.
 	Curated bool
 
 	// Original item as returned by the source, stored in job_listing_sources.raw.

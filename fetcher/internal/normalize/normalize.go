@@ -30,9 +30,6 @@ type Job struct {
 	DedupHash          string
 	PostedAt           *time.Time
 
-	// See source.RawJob.Curated.
-	Curated bool
-
 	// job_listing_tags: slugs from the tag dictionary
 	Tags []string
 
@@ -52,7 +49,6 @@ func Normalize(r source.RawJob) (Job, error) {
 		ExternalID: strings.TrimSpace(r.ExternalID),
 		URL:        strings.TrimSpace(r.URL),
 		Raw:        r.Raw,
-		Curated:    r.Curated,
 	}
 
 	var missing []string
